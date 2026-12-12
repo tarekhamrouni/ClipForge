@@ -104,13 +104,17 @@ test("production checkout uses the configured ClipForge product and Vercel domai
   };
   stripe.retrieve.mockResolvedValueOnce({ ...plan, product: "wrong" });
   expect(await request("checkout")).toMatchObject({ code: 503 });
+  expect(stripe.retrieve).toHaveBeenCalledWith("price_1UlzHAGkx2jIQTNxWiWsqG7F");
+  vi.stubEnv("STRIPE_PRICE_ID", "price_1UlwzAGkx2jIQTNxAPiq2LMx");
+  stripe.retrieve.mockResolvedValueOnce({ ...plan, product: "prod_VnY51VDNv6n7CX", currency: "sek", unit_amount: 10000 });
+  expect(await request("checkout")).toMatchObject({ code: 503 });
   expect(stripe.create).not.toHaveBeenCalled();
   stripe.retrieve.mockResolvedValueOnce({ ...plan, product: "prod_VnY51VDNv6n7CX" });
   stripe.create.mockResolvedValue({ url: "https://checkout.example/" });
   expect(await request("checkout")).toMatchObject({ code: 200, url: "https://checkout.example/" });
-  expect(stripe.retrieve).toHaveBeenCalledWith("price_1UlwzAGkx2jIQTNxAPiq2LMx");
+  expect(stripe.retrieve).toHaveBeenLastCalledWith("price_1UlzHAGkx2jIQTNxWiWsqG7F");
   expect(stripe.create.mock.calls[0][0]).toMatchObject({
-    line_items: [{ price: "price_1UlwzAGkx2jIQTNxAPiq2LMx", quantity: 1 }],
+    line_items: [{ price: "price_1UlzHAGkx2jIQTNxWiWsqG7F", quantity: 1 }],
     success_url: "https://clipforge.example/?billing=success",
   });
 });

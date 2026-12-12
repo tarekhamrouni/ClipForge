@@ -3,7 +3,7 @@ import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import { defaultUrl, defaultKey } from "../src/publicConfig.js";
 
-const livePrice = "price_1UlwzAGkx2jIQTNxAPiq2LMx";
+const livePrice = "price_1UlzHAGkx2jIQTNxWiWsqG7F";
 const liveProduct = "prod_VnY51VDNv6n7CX";
 const livePortal = "bpc_1UlydoGkx2jIQTNxu7bfPmWB";
 
@@ -58,7 +58,11 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
   const key = STRIPE_SECRET_KEY?.trim();
   const live = /^(sk|rk)_live_/.test(key || "");
   const production = VERCEL_ENV === "production" || (!VERCEL_ENV && live);
-  const price = STRIPE_PRICE_ID?.trim() || (production ? livePrice : undefined);
+  const configuredPrice = STRIPE_PRICE_ID?.trim();
+  // Older deployments pinned the product's 100 SEK default price.
+  const price = production && (!configuredPrice || configuredPrice === "price_1UlwzAGkx2jIQTNxAPiq2LMx")
+    ? livePrice
+    : configuredPrice;
   const product = STRIPE_PRODUCT_ID?.trim() || (price === livePrice ? liveProduct : undefined);
   const site =
     APP_URL?.trim() ||
