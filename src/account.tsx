@@ -256,6 +256,9 @@ export function AccountDialog() {
       <fieldset disabled={busy} className="auth">
         {view === "plans" ? (
           <>
+            {import.meta.env.VITE_STRIPE_PREVIEW && (
+              <p role="status">Stripe test mode · Use test cards only. No real charges.</p>
+            )}
             {session && (
               <p className="identity">
                 {session.user.email} · {premium ? "Premium" : "Free"}

@@ -131,6 +131,15 @@ function Billing(p: Props) {
           Refresh
         </button>
       </div>
+      {import.meta.env.VITE_STRIPE_PREVIEW && (
+        <section className="cf-plan">
+          <h2>Stripe test mode</h2>
+          <p>
+            No real charges. Use test card 4242 4242 4242 4242, any future expiry and any three-digit CVC.
+            Test Premium only applies to this preview.
+          </p>
+        </section>
+      )}
       {error && <p role="alert">{error}</p>}
       {p.manual && (
         <section>

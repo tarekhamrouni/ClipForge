@@ -7,6 +7,44 @@ const livePrice = "price_1UlzHAGkx2jIQTNxWiWsqG7F";
 const liveProduct = "prod_VnY51VDNv6n7CX";
 const livePortal = "bpc_1UlydoGkx2jIQTNxu7bfPmWB";
 
+async function previewPrice(stripe: Stripe, create: boolean) {
+  const lookup = "clipforge_test_usd_monthly_v1";
+  const prices = await stripe.prices.list({ active: true, lookup_keys: [lookup], limit: 1 });
+  const existing = prices.data[0];
+  if (existing || !create) return existing?.id;
+  const price = await stripe.prices.create(
+    {
+      lookup_key: lookup,
+      currency: "usd",
+      unit_amount: 1000,
+      recurring: { interval: "month" },
+      product_data: { name: "ClipForge Premium (test)" },
+    },
+    { idempotencyKey: lookup },
+  );
+  return price.id;
+}
+
+async function previewPortal(stripe: Stripe) {
+  const tag = "clipforge_test_portal_v1";
+  const configs = await stripe.billingPortal.configurations.list({ active: true, limit: 100 });
+  const existing = configs.data.find((c) => c.metadata?.clipforge === tag);
+  if (existing) return existing.id;
+  const config = await stripe.billingPortal.configurations.create(
+    {
+      metadata: { clipforge: tag },
+      business_profile: { headline: "ClipForge test billing" },
+      features: {
+        invoice_history: { enabled: true },
+        payment_method_update: { enabled: true },
+        subscription_cancel: { enabled: true, mode: "at_period_end" },
+      },
+    },
+    { idempotencyKey: tag },
+  );
+  return config.id;
+}
+
 function matchesProduct(plan: Stripe.Price, expected?: string) {
   return !expected || (typeof plan.product === "string" ? plan.product : plan.product?.id) === expected;
 }
@@ -59,19 +97,26 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
     NEXT_PUBLIC_SUPABASE_URL: url,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publishable,
   } = process.env;
-  const key = STRIPE_SECRET_KEY?.trim();
+  const preview = VERCEL_ENV === "preview";
+  const key = (preview ? process.env.STRIPE_TEST_SECRET_KEY : STRIPE_SECRET_KEY)?.trim();
   const live = /^(sk|rk)_live_/.test(key || "");
   const production = VERCEL_ENV === "production" || (!VERCEL_ENV && live);
   const configuredPrice = STRIPE_PRICE_ID?.trim();
   // Older deployments pinned the product's 100 SEK default price.
-  const price =
+  const normalPrice =
     production && (!configuredPrice || configuredPrice === "price_1UlwzAGkx2jIQTNxAPiq2LMx")
       ? livePrice
       : configuredPrice;
-  const product = STRIPE_PRODUCT_ID?.trim() || (price === livePrice ? liveProduct : undefined);
-  const site =
-    APP_URL?.trim() ||
-    (production ? "https://" + (VERCEL_PROJECT_PRODUCTION_URL || "clip-forge-self.vercel.app") : undefined);
+  const product = preview
+    ? undefined
+    : STRIPE_PRODUCT_ID?.trim() || (normalPrice === livePrice ? liveProduct : undefined);
+  const previewHost = process.env.VERCEL_BRANCH_URL || process.env.VERCEL_URL;
+  const site = preview
+    ? previewHost
+      ? "https://" + previewHost
+      : undefined
+    : APP_URL?.trim() ||
+      (production ? "https://" + (VERCEL_PROJECT_PRODUCTION_URL || "clip-forge-self.vercel.app") : undefined);
   let manual = false;
   let expiresAt: string | null = null;
   const membership = (paid = false, manage = false) =>
@@ -90,13 +135,15 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
     const uid = user.id;
     // The user's JWT lets Postgres enforce ownership and expiry via RLS.
     // Keep Stripe working if this release precedes the database migration.
-    const grant = await supabase
-      .from("premium_grants")
-      .select("premium,expires_at")
-      .eq("user_id", uid)
-      .eq("premium", true)
-      .abortSignal(AbortSignal.timeout(4500))
-      .maybeSingle();
+    const grant = preview
+      ? { data: null, error: null }
+      : await supabase
+          .from("premium_grants")
+          .select("premium,expires_at")
+          .eq("user_id", uid)
+          .eq("premium", true)
+          .abortSignal(AbortSignal.timeout(4500))
+          .maybeSingle();
     if (grant.error) console.warn("Premium grant lookup unavailable", grant.error.code);
     manual =
       grant.data?.premium === true &&
@@ -108,17 +155,28 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
       if (manual && action === "status") return membership();
       return reply(503, { error: "Billing unavailable. " + reason + " Free editing is available." });
     }
+    if (preview && !/^(sk|rk)_test_\S+$/.test(key || ""))
+      return unavailable("Set STRIPE_TEST_SECRET_KEY for this Vercel Preview and redeploy.");
     if (!key) return unavailable("The deployment is missing the Stripe server key.");
     if (key.startsWith("pk_"))
       return unavailable("A Stripe publishable key was configured instead of a server key.");
     if (!/^(sk|rk)_(live|test)_\S+$/.test(key))
       return unavailable("The Stripe server key format is invalid.");
-    if (!price) return unavailable("The subscription price is missing.");
-    if (price === livePrice && !live) return unavailable("The live plan requires a live Stripe server key.");
+    if (VERCEL_ENV === "production" && !live)
+      return unavailable("Production requires a live Stripe server key.");
+    if (!preview && normalPrice === livePrice && !live)
+      return unavailable("The live plan requires a live Stripe server key.");
     const readOnly = action === "status" || action === "details";
     if (!readOnly && !site) return unavailable("The billing return URL is missing.");
     const origin = readOnly ? "" : new URL(site!).origin;
     const stripe = new Stripe(key, { maxNetworkRetries: 1, timeout: 9000 });
+    const price = preview ? await previewPrice(stripe, action === "checkout") : normalPrice;
+    if (preview) {
+      if (!price && action === "status") return membership();
+      if (!price && action === "details")
+        return reply(200, { hasCustomer: false, subscription: null, invoices: [] });
+    }
+    if (!price) return unavailable("The subscription price is missing.");
     const matches = await stripe.customers.list({ email: user.email, limit: 100 });
     let customer = matches.data.find((c) => c.metadata.clipforge_uid === uid);
     // Keep membership linked to the Supabase ID if the billing email changes.
@@ -184,9 +242,10 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
     if (action === "cancel" && !canCancel)
       return reply(409, { error: "This plan cannot be canceled again. Refresh billing." });
     if (action === "portal" || action === "payment" || manage) {
-      const configuration =
-        STRIPE_PORTAL_CONFIGURATION_ID?.trim() ||
-        (production && /^(sk|rk)_live_/.test(key) ? livePortal : undefined);
+      const configuration = preview
+        ? await previewPortal(stripe)
+        : STRIPE_PORTAL_CONFIGURATION_ID?.trim() ||
+          (production && /^(sk|rk)_live_/.test(key) ? livePortal : undefined);
       const return_url = origin + "/?billing=return";
       const flow =
         action === "cancel" && current

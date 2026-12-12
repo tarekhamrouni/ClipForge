@@ -2,6 +2,10 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { afterEach, expect, test, vi } from "vitest";
 import billing from "../api/billing";
 const stripe = vi.hoisted(() => ({
+  prices: vi.fn(),
+  newPrice: vi.fn(),
+  configs: vi.fn(),
+  newConfig: vi.fn(),
   list: vi.fn(),
   retrieve: vi.fn(),
   create: vi.fn(),
@@ -11,10 +15,13 @@ const stripe = vi.hoisted(() => ({
 vi.mock("stripe", () => ({
   default: class {
     customers = { list: async () => ({ data: [{ id: "fixture", metadata: { clipforge_uid: "owner" } }] }) };
-    billingPortal = { sessions: { create: stripe.portal } };
+    billingPortal = {
+      sessions: { create: stripe.portal },
+      configurations: { list: stripe.configs, create: stripe.newConfig },
+    };
     subscriptions = { list: stripe.list };
     invoices = { list: stripe.invoices };
-    prices = { retrieve: stripe.retrieve };
+    prices = { retrieve: stripe.retrieve, list: stripe.prices, create: stripe.newPrice };
     checkout = { sessions: { list: async () => ({ data: [] }), create: stripe.create } };
   },
 }));
@@ -148,7 +155,7 @@ test("live portal uses the supplied configuration and the signed-in customer", a
 });
 test("test subscriptions use the test portal, including when a subscriber clicks checkout", async () => {
   services(null, true);
-  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("VERCEL_ENV", "development");
   vi.stubEnv("STRIPE_PORTAL_CONFIGURATION_ID", undefined);
   stripe.portal.mockResolvedValue({ url: "https://portal.example/" });
   await request("checkout");
@@ -176,6 +183,10 @@ test("membership does not depend on a checkout return URL", async () => {
   services(null, true);
   vi.stubEnv("APP_URL", undefined);
   vi.stubEnv("VERCEL_ENV", "preview");
+  vi.stubEnv("STRIPE_TEST_SECRET_KEY", "sk_test_fixture");
+  vi.stubEnv("VERCEL_BRANCH_URL", undefined);
+  vi.stubEnv("VERCEL_URL", undefined);
+  stripe.prices.mockResolvedValue({ data: [{ id: "monthly" }] });
   expect(await request()).toMatchObject({ premium: true, code: 200 });
   expect(await request("portal")).toMatchObject({ code: 503, error: expect.stringContaining("return URL") });
 });
@@ -267,4 +278,70 @@ test("a scheduled cancellation or unrelated subscription cannot start a cancella
   expect(await request("cancel")).toMatchObject({ code: 409 });
   expect(stripe.portal).not.toHaveBeenCalled();
   expect(stripe.create).not.toHaveBeenCalled();
+});
+
+test("preview rejects live and missing keys and production rejects test keys", async () => {
+  services(null, false);
+  vi.stubEnv("VERCEL_ENV", "preview");
+  vi.stubEnv("STRIPE_SECRET_KEY", "sk_live_fixture");
+  for (const key of [undefined, "sk_live_fixture", "pk_test_fixture"]) {
+    vi.stubEnv("STRIPE_TEST_SECRET_KEY", key);
+    expect(await request("checkout")).toMatchObject({
+      code: 503,
+      error: expect.stringContaining("STRIPE_TEST_SECRET_KEY"),
+    });
+  }
+  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_fixture");
+  expect(await request("checkout")).toMatchObject({ code: 503 });
+  expect(stripe.prices).not.toHaveBeenCalled();
+  expect(stripe.create).not.toHaveBeenCalled();
+});
+test("preview bypasses grants, provisions a sandbox plan and returns to the preview", async () => {
+  services({ premium: true, expires_at: null }, false);
+  vi.stubEnv("VERCEL_ENV", "preview");
+  vi.stubEnv("VERCEL_BRANCH_URL", "preview.example.test");
+  vi.stubEnv("STRIPE_TEST_SECRET_KEY", "sk_test_fixture");
+  vi.stubEnv("STRIPE_PRODUCT_ID", "prod_live");
+  stripe.prices.mockResolvedValue({ data: [] });
+  expect(await request()).toMatchObject({ premium: false, manual: false });
+  expect(stripe.newPrice).not.toHaveBeenCalled();
+  stripe.newPrice.mockResolvedValue({ id: "sandbox" });
+  stripe.retrieve.mockResolvedValue({
+    active: true,
+    currency: "usd",
+    unit_amount: 1000,
+    recurring: { interval: "month", interval_count: 1, usage_type: "licensed" },
+  });
+  stripe.create.mockResolvedValue({ url: "https://checkout.example/" });
+  expect(await request("checkout")).toMatchObject({ code: 200 });
+  expect(stripe.newPrice.mock.calls[0][0]).toMatchObject({
+    currency: "usd",
+    unit_amount: 1000,
+    recurring: { interval: "month" },
+  });
+  expect(stripe.create.mock.calls[0][0]).toMatchObject({
+    line_items: [{ price: "sandbox", quantity: 1 }],
+    success_url: "https://preview.example.test/?billing=success",
+    cancel_url: "https://preview.example.test/?billing=cancel",
+  });
+});
+test("sandbox subscriptions use a separate portal and cancellation flow", async () => {
+  services(null, true);
+  vi.stubEnv("VERCEL_ENV", "preview");
+  vi.stubEnv("VERCEL_URL", "preview.example.test");
+  vi.stubEnv("VERCEL_BRANCH_URL", undefined);
+  vi.stubEnv("STRIPE_TEST_SECRET_KEY", "sk_test_fixture");
+  vi.stubEnv("STRIPE_PORTAL_CONFIGURATION_ID", "live_config");
+  stripe.prices.mockResolvedValue({ data: [{ id: "monthly" }] });
+  stripe.configs.mockResolvedValue({ data: [] });
+  stripe.newConfig.mockResolvedValue({ id: "sandbox_config" });
+  stripe.portal.mockResolvedValue({ url: "https://portal.example/" });
+  expect(await request("cancel")).toMatchObject({ code: 200 });
+  expect(stripe.portal.mock.calls[0][0]).toMatchObject({
+    configuration: "sandbox_config",
+    return_url: "https://preview.example.test/?billing=return",
+    flow_data: { type: "subscription_cancel" },
+  });
+  expect(stripe.newPrice).not.toHaveBeenCalled();
 });

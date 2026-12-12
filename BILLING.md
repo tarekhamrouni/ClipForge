@@ -62,3 +62,9 @@ Open `/?settings=account` to update the display name or password and `/?settings
 The Vercel function in api/billing.ts authenticates the user with [Supabase getUser](https://supabase.com/docs/reference/javascript/auth-getuser), matches Stripe customer metadata to the verified user ID and checks [subscriptions](https://docs.stripe.com/api/subscriptions/list) for the configured price and an active status. It reuses open checkout sessions, directs existing subscribers to the portal and accepts no client-selected price. The server combines the Stripe result with the optional Supabase grant. No webhook is required. Membership refreshes on sign-in, return, focus, periodically and before the gated actions. The return URL alone cannot grant Premium.
 
 Membership verification runs on the server. Video processing, model inference and watermark drawing run on the client to keep footage private. A modified client can bypass local restrictions. For stronger protection of paid compute, move rendering and transcription to authenticated server workers. An unavailable billing provider cannot grant new access. Billing failures leave free tools available.
+
+## Stripe test preview
+
+Use the stripe-test branch on Vercel Preview. Set STRIPE_TEST_SECRET_KEY only for that preview branch, then redeploy. Keep Vercel system variables enabled. Use the same preview hostname throughout login, checkout and return. The preview uses the existing Supabase authentication project, skips manual grants and uses only the Stripe sandbox for billing. Use a dedicated test login.
+
+The first authenticated checkout creates a reusable test price of USD 10 per month. Opening subscription management creates a separate test portal configuration with payment updates, invoices and end-of-period cancellation. Use [Stripe test cards](https://docs.stripe.com/testing) only. Check Premium activation, invoice history and the cancellation date on return. No live subscription changes are needed.
