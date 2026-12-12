@@ -40,7 +40,11 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
     res.end(JSON.stringify(body));
   }
   const action = new URL(req.url || "/", "https://localhost").searchParams.get("action");
-  if (req.method !== "POST" || !action || !["status", "checkout", "portal"].includes(action))
+  if (
+    req.method !== "POST" ||
+    !action ||
+    !["status", "checkout", "portal", "details", "cancel", "payment"].includes(action)
+  )
     return reply(400, { error: "Invalid billing request." });
   const token = req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
   if (!token) return reply(401, { error: "Please sign in first." });
@@ -60,9 +64,10 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
   const production = VERCEL_ENV === "production" || (!VERCEL_ENV && live);
   const configuredPrice = STRIPE_PRICE_ID?.trim();
   // Older deployments pinned the product's 100 SEK default price.
-  const price = production && (!configuredPrice || configuredPrice === "price_1UlwzAGkx2jIQTNxAPiq2LMx")
-    ? livePrice
-    : configuredPrice;
+  const price =
+    production && (!configuredPrice || configuredPrice === "price_1UlwzAGkx2jIQTNxAPiq2LMx")
+      ? livePrice
+      : configuredPrice;
   const product = STRIPE_PRODUCT_ID?.trim() || (price === livePrice ? liveProduct : undefined);
   const site =
     APP_URL?.trim() ||
@@ -110,8 +115,9 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
       return unavailable("The Stripe server key format is invalid.");
     if (!price) return unavailable("The subscription price is missing.");
     if (price === livePrice && !live) return unavailable("The live plan requires a live Stripe server key.");
-    if (action !== "status" && !site) return unavailable("The billing return URL is missing.");
-    const origin = action === "status" ? "" : new URL(site!).origin;
+    const readOnly = action === "status" || action === "details";
+    if (!readOnly && !site) return unavailable("The billing return URL is missing.");
+    const origin = readOnly ? "" : new URL(site!).origin;
     const stripe = new Stripe(key, { maxNetworkRetries: 1, timeout: 9000 });
     const matches = await stripe.customers.list({ email: user.email, limit: 100 });
     let customer = matches.data.find((c) => c.metadata.clipforge_uid === uid);
@@ -121,7 +127,11 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
         await stripe.customers.search({ query: "metadata['clipforge_uid']:'" + uid + "'", limit: 1 })
       ).data[0];
     if (!customer && action === "status") return membership();
-    if (!customer && action === "portal") return reply(404, { error: "No billing profile found." });
+    if (customer && customer.metadata.clipforge_uid !== uid)
+      return reply(403, { error: "Billing profile mismatch." });
+    if (!customer && action === "details")
+      return reply(200, { hasCustomer: false, subscription: null, invoices: [] });
+    if (!customer && action !== "checkout") return reply(404, { error: "No billing profile found." });
     if (!customer)
       customer = await stripe.customers.create(
         { email: user.email, metadata: { clipforge_uid: uid } },
@@ -132,16 +142,65 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
       await stripe.subscriptions.list({ customer: customerId, price, status: "all", limit: 100 })
     ).data.filter((s) => s.metadata.clipforge_uid === uid);
     const premium = subs.some((s) => premiumActive(s, uid, price, product));
-    const manage = subs.some((s) => !["canceled", "incomplete_expired"].includes(s.status));
+    const current =
+      subs.find((s) => premiumActive(s, uid, price, product)) ??
+      subs.find((s) => !["canceled", "incomplete_expired"].includes(s.status));
+    const manage = !!current;
     if (action === "status") return membership(premium, manage);
-    if (action === "portal" || manage) {
+    const periodEnd = current?.items.data.find((item) => item.price.id === price)?.current_period_end;
+    const ending = !!(current?.cancel_at_period_end || current?.cancel_at);
+    const canCancel = !!current && !ending && ["active", "trialing", "past_due"].includes(current.status);
+    if (action === "details") {
+      const invoices = await stripe.invoices
+        .list({ customer: customerId, limit: 12 })
+        .then((page) =>
+          page.data
+            .filter((i) => i.status && i.status !== "draft")
+            .slice(0, 6)
+            .map((i) => ({
+              number: i.number,
+              date: i.created,
+              status: i.status,
+              total: i.total,
+              currency: i.currency,
+              url: i.hosted_invoice_url,
+              pdf: i.invoice_pdf,
+            })),
+        )
+        .catch(() => null);
+      return reply(200, {
+        hasCustomer: true,
+        subscription: current
+          ? {
+              status: current.pause_collection ? "paused" : current.status,
+              ending,
+              date: current.cancel_at ?? periodEnd ?? null,
+              canCancel,
+            }
+          : null,
+        invoices,
+      });
+    }
+    if (action === "cancel" && !canCancel)
+      return reply(409, { error: "This plan cannot be canceled again. Refresh billing." });
+    if (action === "portal" || action === "payment" || manage) {
       const configuration =
         STRIPE_PORTAL_CONFIGURATION_ID?.trim() ||
         (production && /^(sk|rk)_live_/.test(key) ? livePortal : undefined);
+      const return_url = origin + "/?billing=return";
+      const flow =
+        action === "cancel" && current
+          ? { type: "subscription_cancel" as const, subscription_cancel: { subscription: current.id } }
+          : action === "payment"
+            ? { type: "payment_method_update" as const }
+            : null;
       const portal = await stripe.billingPortal.sessions.create({
         ...(configuration ? { configuration } : {}),
         customer: customerId,
-        return_url: origin + "/?billing=return",
+        return_url,
+        ...(flow
+          ? { flow_data: { ...flow, after_completion: { type: "redirect", redirect: { return_url } } } }
+          : {}),
       });
       return reply(200, { url: portal.url });
     }

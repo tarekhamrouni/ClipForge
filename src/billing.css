@@ -182,3 +182,250 @@
     display: none;
   }
 }
+
+dialog.cf-settings {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: none;
+  padding: 0;
+  background: radial-gradient(ellipse at 70% 0%, #1c162d, transparent 55%), #0c0c12;
+  border-radius: 0;
+  overscroll-behavior: contain;
+}
+.cf-shell {
+  max-width: 1040px;
+  margin: auto;
+  padding: 0 32px 60px;
+}
+.cf-top {
+  height: 82px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 44px;
+}
+.cf-settings fieldset {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 54px;
+}
+.cf-settings nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-self: start;
+  position: sticky;
+  top: 20px;
+}
+.cf-settings nav button {
+  background: none;
+  color: #b6b4c3;
+  border-color: transparent;
+  padding: 12px 15px;
+  justify-content: start;
+  gap: 12px;
+  font-size: 14px;
+}
+.cf-settings nav button:hover {
+  background: #ffffff09;
+}
+.cf-settings nav [aria-current] {
+  background: #9165ff25;
+  color: #d5c6ff;
+  border-color: #a884ff44;
+}
+.cf-settings nav button:last-child {
+  margin-top: 22px;
+}
+.cf-content {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr);
+}
+.cf-content h1 {
+  font-size: 29px;
+  letter-spacing: -1.1px;
+  margin: 0 0 6px;
+}
+.cf-content h2 {
+  font-size: 17px;
+  margin: 0;
+  letter-spacing: -0.4px;
+}
+.cf-content h3 {
+  font-size: 32px;
+  margin: 18px 0 0;
+  letter-spacing: -1px;
+}
+.cf-content small {
+  font-size: 13px;
+  letter-spacing: 0;
+  font-weight: 400;
+  line-height: 1.55;
+}
+.cf-content p {
+  margin: 5px 0 0;
+}
+.cf-content p[role] {
+  color: #dfceff;
+}
+.cf-content p[role="status"] {
+  position: sticky;
+  top: 8px;
+  z-index: 1;
+  background: #292039;
+  border-radius: 10px;
+  padding: 12px;
+}
+.cf-content section {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #16161f;
+  padding: 24px;
+  gap: 16px;
+}
+.cf-profile {
+  gap: 15px;
+}
+.cf-profile span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: #38285a;
+  color: #c5abff;
+  font-size: 21px;
+  font-weight: 650;
+}
+.cf-content form {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+  margin-top: 22px;
+}
+.cf-content label {
+  display: grid;
+  gap: 8px;
+  width: min(100%, 420px);
+  color: #c6c5d0;
+  font-size: 13px;
+}
+.cf-content input {
+  background: #0e0e15;
+  padding: 11px 12px;
+  color: white;
+}
+.cf-content button,
+.cf-content .button {
+  padding: 10px 14px;
+}
+.cf-content .cf-plan {
+  background: linear-gradient(115deg, #241a38, #181524);
+  border-color: #986dff52;
+}
+.cf-plan h2 svg {
+  color: #bb9cff;
+}
+.cf-plan > p {
+  color: #d1c7e4;
+  margin-bottom: 20px;
+}
+.cf-plan > small {
+  display: block;
+  margin-top: 14px;
+}
+.cf-badge {
+  display: inline-flex;
+  justify-self: start;
+  background: #ffffff0c;
+  padding: 5px 10px;
+  border-radius: 30px;
+  text-transform: capitalize;
+  color: #ded6f5;
+  font-weight: 550;
+  font-size: 12px;
+}
+.cf-danger {
+  color: #ffb5b5;
+}
+.cf-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 20px;
+  padding: 28px 14px;
+  color: #aca9be;
+  background: #ffffff04;
+  border: 1px dashed #ffffff20;
+  border-radius: 10px;
+  line-height: 1.6;
+}
+.cf-invoices {
+  padding: 0;
+  margin: 15px 0 0;
+}
+.cf-invoices li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px 105px 138px;
+  align-items: center;
+  gap: 10px;
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+}
+.cf-invoices li:last-child {
+  padding-bottom: 0;
+}
+.cf-invoices small {
+  display: block;
+  margin-top: 4px;
+}
+.cf-invoices .row {
+  justify-self: end;
+}
+@media (max-width: 900px) {
+  .cf-settings fieldset {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+  }
+  .cf-settings nav {
+    position: static;
+    flex-direction: row;
+  }
+  .cf-settings nav button:last-child {
+    margin: 0 0 0 auto;
+  }
+  .cf-top {
+    margin-bottom: 20px;
+  }
+}
+@media (max-width: 640px) {
+  .cf-shell {
+    padding: 0 15px 40px;
+  }
+  .cf-top .brand {
+    font-size: 17px;
+  }
+  .cf-settings nav button {
+    font-size: 13px;
+    gap: 5px;
+    padding: 10px 7px;
+  }
+  .cf-content section {
+    padding: 17px;
+  }
+  .cf-content h1 {
+    font-size: 25px;
+  }
+  .cf-invoices li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .cf-badge {
+    justify-self: end;
+  }
+}

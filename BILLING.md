@@ -45,6 +45,10 @@ In the ClipForge project, add these environment variables to the intended deploy
 
 Manage subscription opens a customer-specific session. The [standalone login link](https://billing.stripe.com/p/login/eVqdR9fyye6R2Rzdvaak000) is available separately. The app redirects to Stripe-hosted [Checkout](https://docs.stripe.com/api/checkout/sessions/create) and the [billing portal](https://docs.stripe.com/api/billing_portal/sessions/create). Use separate test and live prices, keys and portal configurations. Plain Vite preview and the static Docker image do not run the billing function. Use a Vercel preview deployment with test variables or Vercel dev for payment testing.
 
+## Account and billing pages
+
+Open `/?settings=account` to update the display name or password and `/?settings=billing` to review access and the six most recent finalized invoices. The Stripe server key needs invoice read access and permission to create customer portal sessions. Enable cancellation and payment method updates on the configured portal. Stripe presents the final confirmation and determines the effective cancellation date. The app reloads membership on return. No additional Supabase tables are required.
+
 ## 4. Verify before launch
 
 1. Open a private window. Export a free clip and check the watermark. Try automatic captions and choose Create account.

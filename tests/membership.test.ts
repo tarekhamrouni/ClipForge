@@ -1,12 +1,19 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { afterEach, expect, test, vi } from "vitest";
 import billing from "../api/billing";
-const stripe = vi.hoisted(() => ({ list: vi.fn(), retrieve: vi.fn(), create: vi.fn(), portal: vi.fn() }));
+const stripe = vi.hoisted(() => ({
+  list: vi.fn(),
+  retrieve: vi.fn(),
+  create: vi.fn(),
+  portal: vi.fn(),
+  invoices: vi.fn(),
+}));
 vi.mock("stripe", () => ({
   default: class {
     customers = { list: async () => ({ data: [{ id: "fixture", metadata: { clipforge_uid: "owner" } }] }) };
     billingPortal = { sessions: { create: stripe.portal } };
     subscriptions = { list: stripe.list };
+    invoices = { list: stripe.invoices };
     prices = { retrieve: stripe.retrieve };
     checkout = { sessions: { list: async () => ({ data: [] }), create: stripe.create } };
   },
@@ -33,11 +40,13 @@ function services(grant: null | { premium: boolean; expires_at: string | null },
     data: paid
       ? [
           {
+            id: "sub_fixture",
             status: "active",
             metadata: { clipforge_uid: "owner" },
             items: {
               data: [
                 {
+                  current_period_end: 1900000000,
                   price: {
                     id: "monthly",
                     currency: "usd",
@@ -106,7 +115,12 @@ test("production checkout uses the configured ClipForge product and Vercel domai
   expect(await request("checkout")).toMatchObject({ code: 503 });
   expect(stripe.retrieve).toHaveBeenCalledWith("price_1UlzHAGkx2jIQTNxWiWsqG7F");
   vi.stubEnv("STRIPE_PRICE_ID", "price_1UlwzAGkx2jIQTNxAPiq2LMx");
-  stripe.retrieve.mockResolvedValueOnce({ ...plan, product: "prod_VnY51VDNv6n7CX", currency: "sek", unit_amount: 10000 });
+  stripe.retrieve.mockResolvedValueOnce({
+    ...plan,
+    product: "prod_VnY51VDNv6n7CX",
+    currency: "sek",
+    unit_amount: 10000,
+  });
   expect(await request("checkout")).toMatchObject({ code: 503 });
   expect(stripe.create).not.toHaveBeenCalled();
   stripe.retrieve.mockResolvedValueOnce({ ...plan, product: "prod_VnY51VDNv6n7CX" });
@@ -175,4 +189,82 @@ test("live billing has a stable return domain when Vercel system variables are o
   expect(stripe.portal.mock.calls[0][0].return_url).toBe(
     "https://clip-forge-self.vercel.app/?billing=return",
   );
+});
+
+test("billing details return only customer invoices and a renewal date", async () => {
+  services(null, true);
+  stripe.invoices.mockResolvedValue({
+    data: [
+      { status: "draft" },
+      {
+        status: "paid",
+        number: "A-1",
+        total: 1000,
+        currency: "usd",
+        created: 123,
+        hosted_invoice_url: "https://invoice.example",
+        invoice_pdf: "https://pdf.example",
+        metadata: { internal: true },
+      },
+    ],
+  });
+  expect(await request("details")).toEqual({
+    code: 200,
+    hasCustomer: true,
+    subscription: { status: "active", ending: false, date: 1900000000, canCancel: true },
+    invoices: [
+      {
+        number: "A-1",
+        total: 1000,
+        currency: "usd",
+        date: 123,
+        status: "paid",
+        url: "https://invoice.example",
+        pdf: "https://pdf.example",
+      },
+    ],
+  });
+  expect(stripe.invoices).toHaveBeenCalledWith({ customer: "fixture", limit: 12 });
+  stripe.invoices.mockRejectedValue(new Error("unavailable"));
+  expect(await request("details")).toMatchObject({ invoices: null, subscription: { status: "active" } });
+});
+test("Stripe confirms cancellation for the authenticated subscription and handles payment updates", async () => {
+  services(null, true);
+  stripe.portal.mockResolvedValue({ url: "https://portal.example/" });
+  expect(await request("cancel")).toMatchObject({ code: 200 });
+  expect(stripe.portal.mock.calls[0][0]).toMatchObject({
+    customer: "fixture",
+    flow_data: {
+      type: "subscription_cancel",
+      subscription_cancel: { subscription: "sub_fixture" },
+      after_completion: {
+        type: "redirect",
+        redirect: { return_url: "https://example.test/?billing=return" },
+      },
+    },
+  });
+  await request("payment");
+  expect(stripe.portal.mock.calls[1][0].flow_data.type).toBe("payment_method_update");
+});
+test("a scheduled cancellation or unrelated subscription cannot start a cancellation", async () => {
+  services(null, false);
+  const sub = {
+    status: "active",
+    metadata: { clipforge_uid: "owner" },
+    cancel_at_period_end: true,
+    cancel_at: 1900000000,
+    items: { data: [] },
+  };
+  stripe.list.mockResolvedValue({ data: [sub] });
+  stripe.invoices.mockResolvedValue({ data: [] });
+  expect(await request("details")).toMatchObject({
+    subscription: { ending: true, canCancel: false, date: 1900000000 },
+  });
+  expect(await request("cancel")).toMatchObject({ code: 409 });
+  stripe.list.mockResolvedValue({
+    data: [{ ...sub, cancel_at_period_end: false, cancel_at: null, metadata: { clipforge_uid: "other" } }],
+  });
+  expect(await request("cancel")).toMatchObject({ code: 409 });
+  expect(stripe.portal).not.toHaveBeenCalled();
+  expect(stripe.create).not.toHaveBeenCalled();
 });

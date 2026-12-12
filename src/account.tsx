@@ -6,11 +6,12 @@ import { defaultKey, defaultUrl } from "./publicConfig";
 import { Modal } from "./ui";
 import { state, set } from "./model";
 import { save } from "./storage";
+import { Settings, type Destination } from "./Settings";
 const supabase = createClient(
   import.meta.env.NEXT_PUBLIC_SUPABASE_URL || defaultUrl,
   import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || defaultKey,
 );
-type View = "plans" | "login" | "signup" | "forgot" | "reset" | "account" | null;
+type View = "plans" | "login" | "signup" | "forgot" | "reset" | "account" | "billing" | null;
 const initial = { manual: false, expiresAt: null, premium: false, manage: false, checking: false, issue: "" };
 export const usePlan = create<{
   session: Session | null;
@@ -24,12 +25,17 @@ export const usePlan = create<{
 }>(() => ({ ...initial, session: null, view: null }));
 export function showAccount(view: View) {
   if (view) set({ playing: false });
+  const url = new URL(location.href);
+  if (view === "account" || view === "billing") url.searchParams.set("settings", view);
+  else if (!view) url.searchParams.delete("settings");
+  if (url.href !== location.href) history.replaceState(history.state, "", url);
   usePlan.setState({ view });
 }
 export function upgrade() {
   showAccount("plans");
 }
-async function request(action: "checkout" | "portal" | "status") {
+const loadDetails = () => request("details");
+async function request(action: Destination | "status" | "details") {
   const {
     data: { session },
   } = await supabase.auth.getSession();
@@ -107,10 +113,9 @@ export function AccountDialog() {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const billing = params.get("billing");
-    if (billing) {
-      history.replaceState(null, "", location.pathname);
-      showAccount("account");
-    }
+    const target = billing ? "billing" : params.get("settings");
+    if (billing) history.replaceState(null, "", location.pathname);
+    if (target === "billing" || target === "account") showAccount(target);
     let retry = 0;
     const {
       data: { subscription },
@@ -122,8 +127,11 @@ export function AccountDialog() {
       }
       usePlan.setState({ session: next });
       if (event === "PASSWORD_RECOVERY") showAccount("reset");
-      else if (event === "SIGNED_IN" && ["login", "signup"].includes(prev.view || "")) showAccount("account");
-      if (!next && prev.view === "account") showAccount("login");
+      else if (event === "SIGNED_IN" && ["login", "signup"].includes(prev.view || ""))
+        showAccount(
+          new URLSearchParams(location.search).get("settings") === "account" ? "account" : "billing",
+        );
+      if (!next && (prev.view === "account" || prev.view === "billing")) showAccount("login");
       if (next && (prev.session?.user.id !== next.user.id || event === "INITIAL_SESSION")) {
         window.setTimeout(() => void verify(), 0);
         if (billing === "success")
@@ -168,7 +176,7 @@ export function AccountDialog() {
       wait(false);
     }
   }
-  async function billing(action: "portal" | "checkout") {
+  async function billing(action: Destination) {
     if (sessionStorage.getItem("current") === state().p.id) await save(state().p);
     const result = await request(action);
     if (!result.url) throw Error("Could not open Stripe.");
@@ -195,18 +203,58 @@ export function AccountDialog() {
         return;
       }
       usePlan.setState({ session: data.session });
-      go("account");
+      go("billing");
       notify("Account created. You are signed in.");
     } else {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
-      go("account");
+      go(new URLSearchParams(location.search).get("settings") === "account" ? "account" : "billing");
     }
+  }
+  if (view === "account" || view === "billing") {
+    if (!session) return null;
+    return (
+      <Settings
+        key={session.user.id}
+        user={session.user}
+        page={view}
+        premium={premium}
+        manual={manual}
+        expiresAt={expiresAt}
+        manage={manage}
+        checking={checking}
+        issue={issue}
+        busy={busy}
+        message={message}
+        go={go}
+        load={loadDetails}
+        refresh={() => {
+          notify("");
+          void verify();
+        }}
+        open={(target) => void run(() => billing(target))}
+        update={(values) =>
+          void run(async () => {
+            const { error } = await supabase.auth.updateUser(values);
+            if (error) throw error;
+            notify(values.password ? "Password updated." : "Profile saved.");
+          })
+        }
+        logout={() =>
+          void run(async () => {
+            const { error } = await supabase.auth.signOut({ scope: "local" });
+            if (error) throw error;
+            changeEmail("");
+            go(null);
+          })
+        }
+      />
+    );
   }
   return (
     <Modal title={titles[view]} close={() => go(null)}>
       <fieldset disabled={busy} className="auth">
-        {view === "plans" || view === "account" ? (
+        {view === "plans" ? (
           <>
             {session && (
               <p className="identity">
@@ -273,18 +321,8 @@ export function AccountDialog() {
                           : "Upgrade for $10/month"}
                   </button>
                 )}
-                <button
-                  type="button"
-                  className="wide quiet"
-                  onClick={() =>
-                    void run(async () => {
-                      const { error } = await supabase.auth.signOut({ scope: "local" });
-                      if (error) throw error;
-                      go(null);
-                    })
-                  }
-                >
-                  Log out
+                <button type="button" className="wide quiet" onClick={() => go("billing")}>
+                  View billing
                 </button>
               </>
             )}
