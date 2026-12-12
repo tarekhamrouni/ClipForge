@@ -38,8 +38,9 @@ In the ClipForge project, add these environment variables to the intended deploy
 | Name | Value |
 | --- | --- |
 | STRIPE_SECRET_KEY | Stripe server secret from the same mode as the price |
-| STRIPE_PRICE_ID | Monthly Stripe price ID beginning with price_ |
-| APP_URL | Canonical HTTPS site origin including scheme, with no path |
+| STRIPE_PRICE_ID | Optional in Production. Defaults to price_1UlwzAGkx2jIQTNxAPiq2LMx. Set a test price for Preview. |
+| STRIPE_PRODUCT_ID | Optional product check. The default live price is checked against prod_VnY51VDNv6n7CX. |
+| APP_URL | Optional on Vercel Production with system variables enabled. Defaults to the project production domain. Set explicitly for previews or a preferred HTTPS domain. |
 
 The app redirects to Stripe-hosted [Checkout](https://docs.stripe.com/api/checkout/sessions/create) and the [billing portal](https://docs.stripe.com/api/billing_portal/sessions/create). Use separate test and live prices, keys and portal configurations. Plain Vite preview and the static Docker image do not run the billing function. Use a Vercel preview deployment with test variables or Vercel dev for payment testing.
 
@@ -49,7 +50,7 @@ The app redirects to Stripe-hosted [Checkout](https://docs.stripe.com/api/checko
 2. Check that signup immediately opens the signed-in account without an email link. Reload, select Upgrade and verify that Stripe shows USD 10 per month. Complete checkout in test mode. Test the cancel path separately.
 3. On return, confirm the account shows Premium. Generate captions, export another clip and confirm that it has no watermark.
 4. Use Manage subscription to cancel. A subscription scheduled to end stays active through the paid period. Once inactive, the next membership check should restore the free plan. Test password recovery and sign-out.
-5. For launch, set the live Stripe key and live monthly price on Production and redeploy.
+5. For launch, set STRIPE_SECRET_KEY on Production using a live Stripe server key, enable the live customer portal and redeploy.
 
 ## How membership works
 

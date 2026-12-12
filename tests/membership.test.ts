@@ -1,11 +1,13 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { afterEach, expect, test, vi } from "vitest";
 import billing from "../api/billing";
-const stripe = vi.hoisted(() => ({ list: vi.fn() }));
+const stripe = vi.hoisted(() => ({ list: vi.fn(), retrieve: vi.fn(), create: vi.fn() }));
 vi.mock("stripe", () => ({
   default: class {
     customers = { list: async () => ({ data: [{ id: "fixture", metadata: { clipforge_uid: "owner" } }] }) };
     subscriptions = { list: stripe.list };
+    prices = { retrieve: stripe.retrieve };
+    checkout = { sessions: { list: async () => ({ data: [] }), create: stripe.create } };
   },
 }));
 afterEach(() => {
@@ -17,6 +19,7 @@ function services(grant: null | { premium: boolean; expires_at: string | null },
   vi.stubEnv("APP_URL", "https://example.test");
   vi.stubEnv("STRIPE_SECRET_KEY", "fixture");
   vi.stubEnv("STRIPE_PRICE_ID", "monthly");
+  vi.stubEnv("STRIPE_PRODUCT_ID", "");
   vi.stubGlobal("fetch", async (input: string | URL) => {
     const u = new URL(input);
     if (u.pathname === "/auth/v1/user")
@@ -83,5 +86,29 @@ test("a complimentary user can still manage an existing subscription", async () 
     premium: true,
     manage: true,
     expiresAt: "2099-12-01",
+  });
+});
+
+test("production checkout uses the configured ClipForge product and Vercel domain", async () => {
+  services(null, false);
+  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "clipforge.example");
+  for (const k of ["APP_URL", "STRIPE_PRICE_ID", "STRIPE_PRODUCT_ID"]) vi.stubEnv(k, undefined);
+  const plan = {
+    active: true,
+    unit_amount: 1000,
+    currency: "usd",
+    recurring: { interval: "month", interval_count: 1, usage_type: "licensed" },
+  };
+  stripe.retrieve.mockResolvedValueOnce({ ...plan, product: "wrong" });
+  expect(await request("checkout")).toMatchObject({ code: 503 });
+  expect(stripe.create).not.toHaveBeenCalled();
+  stripe.retrieve.mockResolvedValueOnce({ ...plan, product: "prod_VnY51VDNv6n7CX" });
+  stripe.create.mockResolvedValue({ url: "https://checkout.example/" });
+  expect(await request("checkout")).toMatchObject({ code: 200, url: "https://checkout.example/" });
+  expect(stripe.retrieve).toHaveBeenCalledWith("price_1UlwzAGkx2jIQTNxAPiq2LMx");
+  expect(stripe.create.mock.calls[0][0]).toMatchObject({
+    line_items: [{ price: "price_1UlwzAGkx2jIQTNxAPiq2LMx", quantity: 1 }],
+    success_url: "https://clipforge.example/?billing=success",
   });
 });

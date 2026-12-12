@@ -3,10 +3,18 @@ import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import { defaultUrl, defaultKey } from "../src/publicConfig.js";
 
+const livePrice = "price_1UlwzAGkx2jIQTNxAPiq2LMx";
+const liveProduct = "prod_VnY51VDNv6n7CX";
+
+function matchesProduct(plan: Stripe.Price, expected?: string) {
+  return !expected || (typeof plan.product === "string" ? plan.product : plan.product?.id) === expected;
+}
+
 export function premiumActive(
   sub: Pick<Stripe.Subscription, "status" | "items" | "pause_collection" | "metadata">,
   uid: string,
   price: string,
+  product?: string,
 ) {
   return (
     sub.status === "active" &&
@@ -15,6 +23,7 @@ export function premiumActive(
     sub.items.data.some(
       (item) =>
         item.price.id === price &&
+        matchesProduct(item.price, product) &&
         item.price.currency === "usd" &&
         item.price.unit_amount === 1000 &&
         item.price.recurring?.interval === "month" &&
@@ -36,11 +45,20 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
   if (!token) return reply(401, { error: "Please sign in first." });
   const {
     STRIPE_SECRET_KEY: key,
-    STRIPE_PRICE_ID: price,
-    APP_URL: site,
+    STRIPE_PRICE_ID,
+    STRIPE_PRODUCT_ID,
+    APP_URL,
+    VERCEL_ENV,
+    VERCEL_PROJECT_PRODUCTION_URL,
     NEXT_PUBLIC_SUPABASE_URL: url,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publishable,
   } = process.env;
+  const production = VERCEL_ENV === "production";
+  const price = STRIPE_PRICE_ID?.trim() || (production ? livePrice : undefined);
+  const product = STRIPE_PRODUCT_ID?.trim() || (price === livePrice ? liveProduct : undefined);
+  const site =
+    APP_URL?.trim() ||
+    (production && VERCEL_PROJECT_PRODUCTION_URL ? "https://" + VERCEL_PROJECT_PRODUCTION_URL : undefined);
   let manual = false;
   let expiresAt: string | null = null;
   const membership = (paid = false, manage = false) =>
@@ -73,7 +91,7 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
     expiresAt = manual ? (grant.data?.expires_at ?? null) : null;
     if (action === "checkout" && manual)
       return reply(409, { error: "Premium is already active. Refresh your account." });
-    if (!key || !price || !site) {
+    if (!key || key.startsWith("pk_") || !price || !site) {
       if (manual && action === "status") return membership();
       return reply(503, { error: "Payments are not configured yet. Free editing is available." });
     }
@@ -97,7 +115,7 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
     const subs = (
       await stripe.subscriptions.list({ customer: customerId, price, status: "all", limit: 100 })
     ).data.filter((s) => s.metadata.clipforge_uid === uid);
-    const premium = subs.some((s) => premiumActive(s, uid, price));
+    const premium = subs.some((s) => premiumActive(s, uid, price, product));
     const manage = subs.some((s) => !["canceled", "incomplete_expired"].includes(s.status));
     if (action === "status") return membership(premium, manage);
     if (action === "portal" || manage) {
@@ -110,6 +128,7 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
     const plan = await stripe.prices.retrieve(price);
     if (
       !plan.active ||
+      !matchesProduct(plan, product) ||
       plan.unit_amount !== 1000 ||
       plan.currency !== "usd" ||
       plan.recurring?.interval !== "month" ||
