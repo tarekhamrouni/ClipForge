@@ -1,0 +1,106 @@
+import { useEffect, useRef, useState } from "react";
+import { clamp } from "./model";
+type Pane = "left" | "right" | "timeline";
+const defaults = { left: 268, right: 260, timeline: 262 };
+const storage = "clipforge-layout-v1";
+function load() {
+  try {
+    const values = JSON.parse(localStorage.getItem(storage) || "{}");
+    return {
+      ...defaults,
+      ...Object.fromEntries(
+        Object.entries(values).filter(([k, v]) => Object.hasOwn(defaults, k) && Number.isFinite(v)),
+      ),
+    };
+  } catch {
+    return defaults;
+  }
+}
+export function useLayout() {
+  const [layout, change] = useState<typeof defaults>(load);
+  const [screen, resize] = useState([innerWidth, innerHeight]);
+  useEffect(() => {
+    const update = () => resize([innerWidth, innerHeight]);
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+  useEffect(() => {
+    try {
+      localStorage.setItem(storage, JSON.stringify(layout));
+    } catch {
+      /* Preferences are optional. */
+    }
+  }, [layout]);
+  const max = Math.min(560, Math.floor((Math.max(1080, screen[0]) - 480) / 2));
+  const limits = { left: [215, max], right: [215, max], timeline: [126, Math.max(640, screen[1]) - 315] };
+  const n = (key: Pane) => clamp(layout[key], limits[key][0], limits[key][1]);
+  function divider(key: Pane) {
+    return (
+      <Divider
+        pane={key}
+        value={n(key)}
+        min={limits[key][0]}
+        max={limits[key][1]}
+        update={(v) => change((prev) => ({ ...prev, [key]: clamp(v, limits[key][0], limits[key][1]) }))}
+      />
+    );
+  }
+  return {
+    divider,
+    rows: "58px minmax(0,1fr) 9px " + n("timeline") + "px",
+    columns: "78px " + n("left") + "px 8px minmax(0,1fr) 8px " + n("right") + "px",
+  };
+}
+function Divider({
+  pane,
+  value,
+  min,
+  max,
+  update,
+}: {
+  pane: Pane;
+  value: number;
+  min: number;
+  max: number;
+  update: (value: number) => void;
+}) {
+  const start = useRef({ pos: 0, value: 0 });
+  const horizontal = pane === "timeline";
+  const sign = pane === "left" ? 1 : -1;
+  const label = "Resize " + { left: "tools", right: "properties", timeline: "timeline" }[pane];
+  return (
+    <hr
+      aria-orientation={horizontal ? "horizontal" : "vertical"}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={value}
+      aria-label={label}
+      tabIndex={0}
+      title={label + " · Drag or use arrows · Double-click to reset"}
+      className={"divider resize-" + pane}
+      onDoubleClick={() => update(defaults[pane])}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        start.current = { pos: horizontal ? e.clientY : e.clientX, value };
+      }}
+      onPointerMove={(e) => {
+        if (e.currentTarget.hasPointerCapture(e.pointerId))
+          update(
+            Math.round(
+              start.current.value + sign * ((horizontal ? e.clientY : e.clientX) - start.current.pos),
+            ),
+          );
+      }}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        const d = horizontal ? ["ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"];
+        if (d.includes(e.key)) {
+          e.preventDefault();
+          update(value + sign * (d.indexOf(e.key) ? 1 : -1) * (e.shiftKey ? 40 : 10));
+        } else if (e.key === "Home") update(min);
+        else if (e.key === "End") update(max);
+      }}
+    />
+  );
+}

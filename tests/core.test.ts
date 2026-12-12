@@ -58,3 +58,28 @@ test("round trip IndexedDB", async () => {
   await removeProject(p.id);
   expect(await list()).toHaveLength(0);
 });
+import { premiumActive } from "../api/billing";
+test("only the owner's active monthly ClipForge subscription qualifies", () => {
+  const plan = {
+    status: "active",
+    pause_collection: null,
+    metadata: { clipforge_uid: "a" },
+    items: {
+      data: [
+        {
+          price: {
+            id: "monthly",
+            unit_amount: 1000,
+            currency: "usd",
+            recurring: { interval: "month", interval_count: 1 },
+          },
+        },
+      ],
+    },
+  } as unknown as Parameters<typeof premiumActive>[0];
+  expect(premiumActive(plan, "a", "monthly")).toBe(true);
+  expect(premiumActive(plan, "a", "annual")).toBe(false);
+  expect(premiumActive(plan, "b", "monthly")).toBe(false);
+  expect(premiumActive({ ...plan, status: "past_due" }, "a", "monthly")).toBe(false);
+  expect(premiumActive({ ...plan, status: "canceled" }, "a", "monthly")).toBe(false);
+});

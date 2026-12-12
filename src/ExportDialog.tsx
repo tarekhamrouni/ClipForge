@@ -4,6 +4,7 @@ import { Modal, Num, Pick } from "./ui";
 import { type Project, duration } from "./model";
 import { download } from "./media";
 import { size } from "./render";
+import { usePlan, verify, upgrade } from "./account";
 import { settings, encode } from "./export";
 export function ExportDialog({ p, close }: { p: Project; close: () => void }) {
   const [o, update] = useState(settings),
@@ -11,6 +12,7 @@ export function ExportDialog({ p, close }: { p: Project; close: () => void }) {
     [progress, tick] = useState(-1),
     [error, fail] = useState(""),
     [file, finish] = useState<Blob>();
+  const { premium, checking } = usePlan();
   const controller = useRef(new AbortController());
   useEffect(() => () => controller.current.abort(), []);
   const running = progress >= 0 && !file;
@@ -22,7 +24,10 @@ export function ExportDialog({ p, close }: { p: Project; close: () => void }) {
     tick(0);
     fail("");
     try {
-      finish(await encode(p, o, controller.current.signal, tick));
+      const paid = await verify();
+      if (premium && !paid)
+        throw Error("Premium could not be verified. Check your subscription before exporting.");
+      finish(await encode(p, o, controller.current.signal, tick, paid));
     } catch (e) {
       tick(-1);
       fail(controller.current.signal.aborted ? "Export canceled" : String(e));
@@ -30,6 +35,29 @@ export function ExportDialog({ p, close }: { p: Project; close: () => void }) {
   }
   return (
     <Modal title="Export video" close={running ? cancel : close}>
+      {!file && !running && (
+        <div className="exportPlan">
+          {checking ? (
+            "Checking membership…"
+          ) : premium ? (
+            "Premium · No watermark"
+          ) : (
+            <>
+              Free · ClipForge watermark{" "}
+              <button
+                type="button"
+                className="upgrade"
+                onClick={() => {
+                  close();
+                  upgrade();
+                }}
+              >
+                Remove watermark
+              </button>
+            </>
+          )}
+        </div>
+      )}
       <fieldset disabled={running || !!file}>
         <label className="field">
           Filename
@@ -99,7 +127,7 @@ export function ExportDialog({ p, close }: { p: Project; close: () => void }) {
           </button>
         </>
       ) : (
-        <button type="button" className="primary wide" onClick={start}>
+        <button type="button" className="primary wide" disabled={checking} onClick={start}>
           {error ? "Retry" : "Start export"}
         </button>
       )}

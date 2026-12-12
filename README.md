@@ -1,6 +1,6 @@
 # ClipForge
 
-Local-first short-form video editing for desktop Chrome. Import media, generate timed words with Whisper, edit a multi-track sequence and download a composited MP4 or WebM. No sign-in or paid API.
+Local-first short-form video editing for desktop Chrome. Import media, generate timed words with Whisper, edit a multi-track sequence and download a composited MP4 or WebM. Free editing includes manual captions and watermarked exports. A verified account and a $10 USD monthly Premium subscription unlock on-device auto captions and watermark-free exports. See [account and billing setup](BILLING.md).
 
 ## Run locally
 
@@ -19,11 +19,13 @@ Setup copies the ONNX WebAssembly runtime and downloads approximately 44 MB of [
 ## Try a complete edit
 
 1. Choose **Try sample project** to explore the narrated mountain clip. For your own footage choose **Start editing — Free**. Import through Media or drop a file. The first visual file sets the original ratio.
-2. Select a clip, open **Captions**, choose a language and click **Generate Auto Captions**. Whisper processes the source audio. Review the words, click a word to seek, or change its source times in milliseconds. Use the scissors between words to break a phrase. Change Group size under Layout and click Regroup to rebuild phrases.
+2. Select a clip and open **Captions**. Add words manually or import subtitles for free. With Premium, choose a language and click **Generate Auto Captions**. Whisper processes the source audio. Review the words, click a word to seek, or change its source times in milliseconds. Use the scissors between words to break a phrase. Change Group size under Layout and click Regroup to rebuild phrases.
 3. Choose **Templates** and select one of 15 presets. Adjust color, position, mode and animation on the right. Drag on the preview in Captions or Templates to position captions. Other tools move the selected visual. Text and overlays have drag handles for rotation and scaling.
 4. Drag clip edges to trim. Drag the middle to move. Scroll vertically for additional tracks. Drop library items on V2 or A2 to layer them. To dissolve, overlap two videos and apply Crossfade to the upper incoming clip. Join split works on successive source-contiguous pieces at the same speed, retaining the first piece's visual settings.
 5. Under Audio, review quiet ranges before applying cuts. Click a time to listen or uncheck a cut to keep it. Higher thresholds are more sensitive. Import MP3 or WAV and enable Duck music on the music clip. Add images using Overlays. Use Background for canvas color, custom dimensions and blur behind footage set to Fit.
 6. Choose **Export video** and set the format, frame rate, quality and short edge. At 9:16, 1080 means 1080 × 1920. For a custom size choose the custom short edge from the list. Click Start export, then Download video. The size estimate uses nominal bitrates. Stay on the page during rendering.
+
+Drag the horizontal divider above the timeline to see more tracks. Drag either side divider to change the tools and properties widths. Double-click to reset. Focus a divider and press arrow keys for fine control. Layout preferences persist on this device.
 
 Space plays or pauses. S splits at the playhead. Delete removes a clip. Left and right step at 30 fps. Ctrl or Cmd with Z undoes, Shift+Z redoes, and S saves. The ripple delete button closes the gap on that lane.
 
@@ -47,11 +49,11 @@ For a production bundle browser test in PowerShell, run `$env:PRODUCTION='1'; np
 
 ## Deploy on Vercel
 
-Import the GitHub repository with the repository root as the project directory. Keep the settings in vercel.json. The build runs setup automatically to prepare Whisper and the WebAssembly runtime. No environment variables are required. The build needs network access to npm and Hugging Face. After deployment, open the sample project and try Generate Auto Captions in Chrome.
+Import the GitHub repository with the repository root as the project directory. Keep the settings in vercel.json. The build runs setup automatically to prepare Whisper and the WebAssembly runtime. Configure the Stripe server variables and Supabase redirect URLs in [BILLING.md](BILLING.md) to enable paid features. The build needs network access to npm and Hugging Face. After deployment, open the sample project and try Generate Auto Captions in Chrome.
 
 ## Other static hosting
 
-Use npm ci, npm run setup and npm run build. Serve the entire dist directory at the origin root over HTTPS with standard JS, WASM and video MIME types and support for byte-range requests. Avoid rewriting missing model requests to index.html. Use long-lived cache headers for hashed assets, revalidate index.html and unversioned model paths. A static host is sufficient. There is no media upload endpoint, account service or processing database.
+Use npm ci, npm run setup and npm run build. Serve the entire dist directory at the origin root over HTTPS with standard JS, WASM and video MIME types and support for byte-range requests. Avoid rewriting missing model requests to index.html. Use long-lived cache headers for hashed assets, revalidate index.html and unversioned model paths. Static hosting alone supports free editing. Paid features require the Vercel billing endpoint. No media upload endpoint is involved.
 
 Optional Docker setup builds the same static app. Internet access is required during build. Run `docker build -t clipforge .` then `docker run --rm -p 127.0.0.1:8080:80 clipforge`. Open http://127.0.0.1:8080. Docker is optional and the image has not been exercised on this workstation.
 
@@ -66,4 +68,3 @@ Optional Docker setup builds the same static app. Internet access is required du
 ## Assets
 
 The original Summit.mp4 example combines a generated mountain image, an FFmpeg camera move and locally synthesized narration of an original script. Its authored sample timings are separate from transcription. Inter and Anton are bundled through Fontsource. The public directory includes license notices for both fonts, Whisper, ONNX Runtime, Transformers.js, React, Lucide, Zustand, idb and Mediabunny. Dependency versions are recorded in package-lock.json.
-

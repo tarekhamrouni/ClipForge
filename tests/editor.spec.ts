@@ -24,13 +24,11 @@ test("real import trim split captions render download and reopen", async ({ page
   await page.getByLabel("Media files").setInputFiles("public/Summit.mp4");
   await expect(page.locator(".strip")).toHaveCount(1);
   await click("Captions");
-  await page
-    .getByLabel("Import subtitles")
-    .setInputFiles({
-      name: "speech.srt",
-      mimeType: "text/plain",
-      buffer: Buffer.from("1\n00:00:00,000 --> 00:00:01,500\nFIRE\n\n2\n00:00:02,000 --> 00:00:04,000\nNEXT"),
-    });
+  await page.getByLabel("Import subtitles").setInputFiles({
+    name: "speech.srt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("1\n00:00:00,000 --> 00:00:01,500\nFIRE\n\n2\n00:00:02,000 --> 00:00:04,000\nNEXT"),
+  });
   await expect(page.locator(".cue")).toHaveCount(2);
   await click("Templates");
   await click("Neon");
@@ -69,6 +67,13 @@ test("real import trim split captions render download and reopen", async ({ page
   for (let i = 0; i < frame.length; i += 3)
     if (frame[i] < 145 && frame[i + 1] > 200 && frame[i + 2] < 175) green++;
   expect(green).toBeGreaterThan(100);
+  let logoPixels = 0;
+  for (let y = v.height - 41; y < v.height - 14; y++)
+    for (let x = 360; x < 465; x++) {
+      const i = (y * 480 + x) * 3;
+      if (frame[i] > 210 && frame[i + 1] > 210 && frame[i + 2] > 210) logoPixels++;
+    }
+  expect(logoPixels).toBeGreaterThan(60);
   await click("Close");
   await click("Save project");
   await page.waitForTimeout(500);
@@ -76,7 +81,7 @@ test("real import trim split captions render download and reopen", async ({ page
   await expect(page.locator(".strip")).toHaveCount(2);
   expect(errors).toEqual([]);
 });
-test("auto detect, remove silence, add title and export WebM", async ({ page }, info) => {
+test("premium gate, remove silence, add title and export WebM", async ({ page }, info) => {
   await page.goto("/");
   const click = (name: string) => page.getByRole("button", { name, exact: true }).click({ timeout: 15000 });
   await click("Start editing — Free");
@@ -84,8 +89,9 @@ test("auto detect, remove silence, add title and export WebM", async ({ page }, 
   await expect(page.locator(".strip")).toHaveCount(1);
   await click("Captions");
   await click("Generate Auto Captions");
-  await expect(page.locator(".cue").first()).toBeVisible({ timeout: 60000 });
-  expect(await page.locator(".cue").count()).toBeGreaterThan(5);
+  await expect(page.getByRole("dialog")).toContainText("$10");
+  await expect(page.locator(".cue")).toHaveCount(0);
+  await click("Continue free");
   await click("Audio");
   await page.getByRole("button", { name: /Remove [1-9] / }).click({ timeout: 5000 });
   expect(await page.locator(".strip").count()).toBeGreaterThan(1);
@@ -131,4 +137,34 @@ test("project backup restores media, captions, and edits independently", async (
   await click("Chase the horizon");
   await expect(page.locator(".strip")).toHaveCount(2);
   await expect(page.locator(".cue")).toHaveCount(13);
+});
+
+test("resize workspace and navigate account screens", async ({ page }) => {
+  await page.goto("/");
+  const click = (name: string) => page.getByRole("button", { name, exact: true }).click({ timeout: 8000 });
+  await click("Log in");
+  await click("Create account");
+  await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute("type", "password");
+  await click("Back to login");
+  await click("Forgot password?");
+  await click("Close");
+  await click("Try sample project");
+  const handle = page.getByRole("separator", { name: "Resize timeline" });
+  const box = (await handle.boundingBox())!;
+  const original = Number(await handle.getAttribute("aria-valuenow"));
+  await page.mouse.move(box.x + 320, box.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 320, box.y - 66, { steps: 5 });
+  await page.mouse.up();
+  await expect(handle).toHaveAttribute("aria-valuenow", String(original + 70));
+  const tools = page.getByRole("separator", { name: "Resize tools" });
+  await tools.press("ArrowRight");
+  await expect(tools).toHaveAttribute("aria-valuenow", "278");
+  await page.reload();
+  await expect(handle).toHaveAttribute("aria-valuenow", String(original + 70));
+  await expect(tools).toHaveAttribute("aria-valuenow", "278");
+  await click("Export video");
+  await click("Remove watermark");
+  await click("Continue free");
+  await expect(page.locator("dialog")).toHaveCount(0);
 });

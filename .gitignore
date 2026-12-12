@@ -5,3 +5,6 @@ test-results
 .env
 *.log
 public/runtime
+.env.*
+!.env.example
+.vercel

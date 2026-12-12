@@ -297,6 +297,7 @@ export function SilencePanel({ c }: { c: Clip }) {
     </>
   );
 }
+import { upgrade, usePlan, verify } from "./account";
 export function Transcript({ c, notify }: { c: Clip; notify: Notify }) {
   const p = useEditor((s) => s.p),
     t = useEditor((s) => s.t),
@@ -328,7 +329,12 @@ export function Transcript({ c, notify }: { c: Clip; notify: Notify }) {
       { text: "Word", start: from, end: until, segment, id: uid() },
     ]);
   };
+  const premium = usePlan((s) => s.premium);
   async function generate() {
+    if (!(await verify())) {
+      upgrade();
+      return;
+    }
     if (!pcm || (c.words.length && !confirm("Replace captions for this clip?"))) return;
     abort.current = new AbortController();
     busy("Extracting audio…");
@@ -376,6 +382,7 @@ export function Transcript({ c, notify }: { c: Clip; notify: Notify }) {
           Generate Auto Captions
         </button>
       )}
+      {!premium && <small>Premium · $10/month. Manual captions and subtitle import are free.</small>}
       {!pcm && <p>No decodable speech track.</p>}
       <div className="row wrap">
         <label className="button">

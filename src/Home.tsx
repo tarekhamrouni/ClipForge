@@ -155,10 +155,11 @@ function Demo({ s, choose, open }: { s: Style; choose: (s: Style) => void; open:
     </div>
   );
 }
+import { AccountButton, upgrade, usePlan, showAccount } from "./account";
 const faq = [
   [
     "Is ClipForge free to use?",
-    "Yes. Start editing and download your export without an account or watermark.",
+    "Yes. Edit and export for free with a ClipForge watermark. Premium costs $10 USD a month and includes automatic captions and watermark-free exports.",
   ],
   [
     "Which files can I import?",
@@ -194,13 +195,14 @@ export default function Home({
         <nav className="row spread">
           <Logo />
           <div className={"navlinks " + (menu ? "expanded" : "")}>
-            {["Features", "Templates", "How it works", "FAQ"].map((n) => (
+            {["Features", "Templates", "How it works", "Pricing", "FAQ"].map((n) => (
               <a key={n} onClick={() => expand(false)} href={"#" + n.replaceAll(" ", "")}>
                 {n}
               </a>
             ))}
           </div>
           <div className="row">
+            <AccountButton />
             <button type="button" className="quiet" onClick={projects}>
               <FolderOpen size={16} />
               My projects
@@ -265,7 +267,7 @@ export default function Home({
               [
                 [
                   AudioLines,
-                  "Transcribe on device",
+                  "Transcribe on device · Premium",
                   "Turn speech into editable, timed words with local Whisper.",
                 ],
                 [
@@ -295,6 +297,35 @@ export default function Home({
           <button type="button" className="primary" onClick={() => sample(s)}>
             Try {s.preset} <ArrowRight size={16} />
           </button>
+        </section>
+        <section className="block pricing" id="Pricing">
+          <div>
+            <div className="kicker">Pricing</div>
+            <h2>Start free.</h2>
+            <p>
+              Cut clips, layer music and text, and import subtitles without an account. Free exports include a
+              ClipForge watermark.
+            </p>
+            <button type="button" onClick={start}>
+              Edit for free
+            </button>
+          </div>
+          <div className="offer">
+            <h3>ClipForge Premium</h3>
+            <strong>
+              $10 <small>USD / month</small>
+            </strong>
+            <p>
+              Everything in Free, plus automatic AI captions and exports without a watermark. Cancel anytime.
+            </p>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => (usePlan.getState().premium ? showAccount("account") : upgrade())}
+            >
+              View Premium
+            </button>
+          </div>
         </section>
         <section className="block" id="Howitworks">
           <h2>How it works</h2>
@@ -332,7 +363,7 @@ export default function Home({
           <Logo />
           <p>
             <Check size={14} /> Private by design. Editing, transcription and rendering run locally. Your
-            media stays on this device.
+            media stays on this device. Supabase handles accounts and Stripe handles payments.
           </p>
         </footer>
       </main>

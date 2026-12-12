@@ -2,7 +2,7 @@
 
 ## Runtime
 
-ClipForge is a static React application. Vite compiles strict TypeScript and creates separate entry points for the editor, export panel and inference worker. No accounts, billing, cloud storage or media processing API are involved. A thin dedicated CSS layer controls the responsive home page and desktop workspace. A local deployment serves the same static assets as a hosted one.
+ClipForge is a React application with a Vercel billing function. Vite compiles strict TypeScript and creates separate entry points for the editor, export panel and inference worker. Supabase Auth handles identity. The billing function verifies membership directly against Stripe. See BILLING.md for the server boundary. Projects and media remain in IndexedDB. A thin dedicated CSS layer controls the responsive home page and desktop workspace. A local deployment serves the same static assets as a hosted one.
 
 ## Project clock and editing
 
@@ -26,7 +26,7 @@ The browser downmixes source audio to mono 16 kHz PCM and transfers it into a de
 
 src/storage.ts separates file blobs and project snapshots in IndexedDB. Duplicate projects can share original files. Project deletion collects unused media. Backup files start with CLIP01, a four-byte big-endian metadata length, JSON metadata and sequential media payloads. Restoration decodes each source, regenerates derived data and assigns new identifiers in a write transaction.
 
-Future implementations can replace storage behind the same project boundary, add a new transcript provider returning Word arrays, or hand immutable project snapshots to a remote renderer. A remote deployment of processing would require its own access control, job isolation, retention policy and resource controls. None are required for serving the current static files.
+Future implementations can replace storage behind the same project boundary, add a new transcript provider returning Word arrays, or hand immutable project snapshots to a remote renderer. A remote deployment of processing would require its own access control, job isolation, retention policy and resource controls. The current deployment sends only account and billing requests to external services.
 
 ## Verification scope
 

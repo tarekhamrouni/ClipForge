@@ -27,6 +27,8 @@ import { filters, effects, transitions } from "./render";
 import { Timeline, shortcuts } from "./Timeline";
 import { Properties, Transcript, SilencePanel } from "./Panels";
 import { Preview } from "./Preview";
+import { AccountButton, UpgradeButton } from "./account";
+import { useLayout } from "./Layout";
 const ExportDialog = lazy(() => import("./ExportDialog").then((m) => ({ default: m.ExportDialog })));
 const tools = {
   Media: FolderOpen,
@@ -42,6 +44,7 @@ const tools = {
 };
 const ratios = ["9:16", "16:9", "1:1", "4:5", "Original", "Custom"];
 export default function Editor({ leave }: { leave: () => void }) {
+  const { divider, rows, columns } = useLayout();
   const p = useEditor((s) => s.p),
     id = useEditor((s) => s.selected),
     undo = useEditor((s) => s.past.length),
@@ -312,6 +315,7 @@ export default function Editor({ leave }: { leave: () => void }) {
       role="application"
       aria-label="ClipForge editor"
       className="editor"
+      style={{ gridTemplateRows: rows }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
@@ -355,6 +359,8 @@ export default function Editor({ leave }: { leave: () => void }) {
         <Icon icon={Save} label="Save project" action={() => void persist()} />
         <small>{status}</small>
         <span className="grow" />
+        <UpgradeButton />
+        <AccountButton />
         <Pick label="Ratio" items={ratios} value={p.ratio} change={ratio} />
         <button
           type="button"
@@ -369,7 +375,7 @@ export default function Editor({ leave }: { leave: () => void }) {
           Export video
         </button>
       </header>
-      <main>
+      <main style={{ gridTemplateColumns: columns }}>
         <nav>
           {Object.entries(tools).map(([v, I]) => (
             <button type="button" key={v} className={tool === v ? "on" : ""} onClick={() => show(v)}>
@@ -382,11 +388,14 @@ export default function Editor({ leave }: { leave: () => void }) {
           <h3>{tool}</h3>
           {panel()}
         </aside>
+        {divider("left")}
         <Preview c={c} captions={captions} busy={exporting} importFiles={() => input.current?.click()} />
+        {divider("right")}
         <aside>
           <Properties c={c} captions={captions} />
         </aside>
       </main>
+      {divider("timeline")}
       <Timeline drop={insert} />
       {message && (
         <div className="toast" role="status">
@@ -401,4 +410,3 @@ export default function Editor({ leave }: { leave: () => void }) {
     </div>
   );
 }
-

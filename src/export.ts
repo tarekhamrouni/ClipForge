@@ -11,12 +11,37 @@ import {
 import { type Project, duration } from "./model";
 import { render, size } from "./render";
 import { schedule } from "./audio";
+export function watermark(canvas: HTMLCanvasElement) {
+  const ctx = canvas.getContext("2d")!,
+    u = Math.min(canvas.width, canvas.height) / 720;
+  ctx.save();
+  ctx.translate(canvas.width - 22 * u, canvas.height - 22 * u);
+  ctx.scale(u, u);
+  ctx.font = '700 23px "Inter Variable", sans-serif';
+  const width = ctx.measureText("ClipForge").width + 52;
+  ctx.translate(-width, -43);
+  ctx.fillStyle = "rgba(13,11,25,.66)";
+  ctx.beginPath();
+  ctx.roundRect(0, 0, width, 43, 10);
+  ctx.fill();
+  ctx.fillStyle = "#b498ff";
+  ctx.beginPath();
+  ctx.moveTo(13, 10);
+  ctx.lineTo(31, 21);
+  ctx.lineTo(13, 33);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.fillText("ClipForge", 36, 30);
+  ctx.restore();
+}
 export const settings = { format: "MP4", resolution: 720, fps: 30, video: 6, audio: 128 };
 export async function encode(
   p: Project,
   opt: typeof settings,
   signal: AbortSignal,
   progress: (n: number) => void,
+  premium = false,
 ) {
   const mp4 = opt.format === "MP4",
     codec = mp4 ? "avc" : "vp9",
@@ -58,6 +83,7 @@ export async function encode(
         await audio.add(await ctx.startRendering());
       }
       await render(canvas, p, t * 1000, false, true);
+      if (!premium) watermark(canvas);
       await video.add(t, Math.min(1 / opt.fps, total - t));
       progress((i + 1) / frames);
     }

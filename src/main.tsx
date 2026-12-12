@@ -4,6 +4,8 @@ import { ArrowLeft, Download, Copy, Trash2, Pencil, Plus } from "lucide-react";
 import "@fontsource-variable/inter";
 import "@fontsource/anton/latin-400.css";
 import "./style.css";
+import "./billing.css";
+import { AccountDialog, AccountButton, UpgradeButton } from "./account";
 import { Icon, Logo } from "./ui";
 import { project, state, type Style, type Project, set } from "./model";
 import { archive, unpack, demo, list, removeProject, restore, save } from "./storage";
@@ -70,6 +72,9 @@ function App() {
           <header className="row">
             <Icon label="Home" icon={ArrowLeft} action={() => go("home")} />
             <Logo />
+            <span className="grow" />
+            <UpgradeButton />
+            <AccountButton />
           </header>
           <div className="row spread">
             <h1>My projects</h1>
@@ -157,6 +162,7 @@ function App() {
           </div>
         </main>
       )}
+      <AccountDialog />
       {busy && <div className="loading">Opening ClipForge…</div>}
       {error && (
         <button type="button" className="toast" onClick={() => fail("")}>

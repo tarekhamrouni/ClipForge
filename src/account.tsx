@@ -1,0 +1,330 @@
+import { createClient, type Session } from "@supabase/supabase-js";
+import { useEffect, useState } from "react";
+import { create } from "zustand";
+import { Crown, UserRound } from "lucide-react";
+import { defaultKey, defaultUrl } from "./publicConfig";
+import { Modal } from "./ui";
+import { state, set } from "./model";
+import { save } from "./storage";
+const supabase = createClient(
+  import.meta.env.NEXT_PUBLIC_SUPABASE_URL || defaultUrl,
+  import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || defaultKey,
+);
+type View = "plans" | "login" | "signup" | "forgot" | "reset" | "account" | null;
+const initial = { premium: false, manage: false, checking: false, issue: "" };
+export const usePlan = create<{
+  session: Session | null;
+  view: View;
+  premium: boolean;
+  manage: boolean;
+  checking: boolean;
+  issue: string;
+}>(() => ({ ...initial, session: null, view: null }));
+export function showAccount(view: View) {
+  if (view) set({ playing: false });
+  usePlan.setState({ view });
+}
+export function upgrade() {
+  showAccount("plans");
+}
+async function request(action: "checkout" | "portal" | "status") {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session) throw Error("Sign in to continue.");
+  const response = await fetch("/api/billing?action=" + action, {
+    method: "POST",
+    headers: { Authorization: "Bearer " + session.access_token },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!response.headers.get("content-type")?.includes("application/json"))
+    throw Error("Billing needs the Vercel API. Free editing is available.");
+  const data = await response.json();
+  if (!response.ok) throw Error(data.error || "Could not verify subscription.");
+  return data;
+}
+let latest = 0;
+export async function verify() {
+  const id = usePlan.getState().session?.user.id;
+  if (!id) return false;
+  const seq = ++latest;
+  usePlan.setState({ checking: true, issue: "" });
+  try {
+    const result = await request("status");
+    if (latest !== seq || usePlan.getState().session?.user.id !== id) return false;
+    const premium = result.premium === true;
+    usePlan.setState({ premium, manage: result.manage === true, checking: false });
+    return premium;
+  } catch (e) {
+    if (latest === seq)
+      usePlan.setState({ ...initial, issue: e instanceof Error ? e.message : "Billing unavailable." });
+    return false;
+  }
+}
+export function AccountButton() {
+  const { session, premium } = usePlan();
+  return (
+    <button
+      type="button"
+      className="quiet accountButton"
+      onClick={() => showAccount(session ? "account" : "login")}
+    >
+      {premium ? <Crown size={15} /> : <UserRound size={15} />}
+      {session ? (premium ? "Premium" : "Account") : "Log in"}
+    </button>
+  );
+}
+export function UpgradeButton() {
+  const premium = usePlan((s) => s.premium);
+  return premium ? null : (
+    <button type="button" className="upgrade" onClick={upgrade}>
+      <Crown size={15} />
+      Upgrade
+    </button>
+  );
+}
+const titles = {
+  login: "Log in",
+  signup: "Create account",
+  forgot: "Reset password",
+  reset: "Choose a new password",
+  account: "Your account",
+  plans: "ClipForge Premium",
+};
+export function AccountDialog() {
+  const { view, session, premium, manage, checking, issue } = usePlan();
+  const [busy, wait] = useState(false),
+    [message, notify] = useState(""),
+    [email, changeEmail] = useState("");
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const billing = params.get("billing");
+    if (billing) {
+      history.replaceState(null, "", location.pathname);
+      showAccount("account");
+    }
+    let retry = 0;
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, next) => {
+      const prev = usePlan.getState();
+      if (prev.session?.user.id !== next?.user.id) {
+        latest++;
+        usePlan.setState(initial);
+      }
+      usePlan.setState({ session: next });
+      if (event === "PASSWORD_RECOVERY") showAccount("reset");
+      else if (event === "SIGNED_IN" && ["login", "signup"].includes(prev.view || "")) showAccount("account");
+      if (!next && prev.view === "account") showAccount("login");
+      if (next && (prev.session?.user.id !== next.user.id || event === "INITIAL_SESSION")) {
+        window.setTimeout(() => void verify(), 0);
+        if (billing === "success")
+          retry = window.setTimeout(() => {
+            if (!usePlan.getState().premium) void verify();
+          }, 3500);
+      }
+    });
+    const refresh = () => {
+      if (usePlan.getState().session && !usePlan.getState().checking) void verify();
+    };
+    const timer = window.setInterval(refresh, 300000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      subscription.unsubscribe();
+      clearInterval(timer);
+      clearTimeout(retry);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
+  if (!view) return null;
+  const mode = view;
+  function go(v: View) {
+    notify("");
+    showAccount(v);
+  }
+  async function run(fn: () => Promise<void>) {
+    wait(true);
+    notify("");
+    try {
+      await fn();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Please try again.");
+    } finally {
+      wait(false);
+    }
+  }
+  async function billing(action: "portal" | "checkout") {
+    if (sessionStorage.getItem("current") === state().p.id) await save(state().p);
+    const result = await request(action);
+    if (!result.url) throw Error("Could not open Stripe.");
+    location.assign(result.url);
+  }
+  async function submit(form: HTMLFormElement) {
+    const password = String(new FormData(form).get("password") || "");
+    const redirect = location.origin + "/";
+    if (mode === "forgot") {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: redirect });
+      if (error) throw error;
+      notify("Check your inbox for a password reset link.");
+    } else if (mode === "reset") {
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+      go("account");
+      notify("Password updated.");
+    } else if (mode === "signup") {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { emailRedirectTo: redirect },
+      });
+      if (error) throw error;
+      if (data.session) go("account");
+      else {
+        go("login");
+        notify("Check your email to confirm your account, then log in.");
+      }
+    } else {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      go("account");
+    }
+  }
+  return (
+    <Modal title={titles[view]} close={() => go(null)}>
+      <fieldset disabled={busy} className="auth">
+        {view === "plans" || view === "account" ? (
+          <>
+            {session && (
+              <p className="identity">
+                {session.user.email} · {premium ? "Premium" : "Free"}
+              </p>
+            )}
+            <div className="offer">
+              <Crown size={22} />
+              <h3>{premium ? "Premium is active" : "Unlock Premium"}</h3>
+              <strong>
+                $10 <small>USD / month</small>
+              </strong>
+              <p>Generate word-by-word AI captions and export videos without the ClipForge watermark.</p>
+              <small>Monthly subscription. Renews automatically until canceled in the billing portal.</small>
+            </div>
+            {issue && <p role="alert">{issue}</p>}
+            {!session ? (
+              <>
+                <button type="button" className="primary wide" onClick={() => go("signup")}>
+                  Create account
+                </button>
+                <button type="button" className="wide" onClick={() => go("login")}>
+                  Log in
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="primary wide"
+                  disabled={checking}
+                  onClick={() =>
+                    void run(async () => {
+                      if (issue) {
+                        await verify();
+                        return;
+                      }
+                      await billing(manage ? "portal" : "checkout");
+                    })
+                  }
+                >
+                  {checking
+                    ? "Checking membership…"
+                    : issue
+                      ? "Retry billing"
+                      : manage
+                        ? "Manage subscription"
+                        : "Upgrade for $10/month"}
+                </button>
+                <button
+                  type="button"
+                  className="wide quiet"
+                  onClick={() =>
+                    void run(async () => {
+                      const { error } = await supabase.auth.signOut({ scope: "local" });
+                      if (error) throw error;
+                      go(null);
+                    })
+                  }
+                >
+                  Log out
+                </button>
+              </>
+            )}
+            {!premium && (
+              <button type="button" className="wide quiet" onClick={() => go(null)}>
+                Continue free
+              </button>
+            )}
+          </>
+        ) : (
+          <form
+            key={view}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const form = e.currentTarget;
+              void run(() => submit(form));
+            }}
+          >
+            {view !== "reset" && (
+              <label>
+                Email address
+                <input
+                  required
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => changeEmail(e.target.value)}
+                />
+              </label>
+            )}
+            {view !== "forgot" && (
+              <label>
+                Password
+                <input
+                  required
+                  name="password"
+                  type="password"
+                  minLength={view === "login" ? 1 : 8}
+                  autoComplete={view === "login" ? "current-password" : "new-password"}
+                />
+              </label>
+            )}
+            {view === "signup" && <small>Use at least eight characters. Creating an account is free.</small>}
+            <button type="submit" className="primary wide">
+              {busy
+                ? "Please wait…"
+                : view === "forgot"
+                  ? "Send reset link"
+                  : view === "reset"
+                    ? "Save password"
+                    : titles[view]}
+            </button>
+            {view === "login" && (
+              <button type="button" className="wide quiet" onClick={() => go("forgot")}>
+                Forgot password?
+              </button>
+            )}
+            {view !== "reset" && (
+              <button
+                type="button"
+                className="wide"
+                onClick={() => go(view === "login" ? "signup" : "login")}
+              >
+                {view === "login" ? "Create account" : "Back to login"}
+              </button>
+            )}
+          </form>
+        )}
+        {message && <p role="status">{message}</p>}
+        <small>Projects stay in this browser, including after logout.</small>
+      </fieldset>
+    </Modal>
+  );
+}
