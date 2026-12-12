@@ -1,0 +1,191 @@
+import { type ReactNode, useEffect, useRef } from "react";
+import { X, type LucideIcon } from "lucide-react";
+import { drawWords, presets, sampleWords } from "./captions";
+import type { Style } from "./model";
+export function Logo() {
+  return (
+    <span className="brand">
+      <svg width="32" height="32" viewBox="0 0 36 36" role="img" aria-label="ClipForge mark">
+        <path fill="#9d79ff" d="M3 8Q3 1 10 5L20 11L13 16L3 11Z" />
+        <path fill="#8051ff" d="M3 14L12 19L22 12L31 17Q35 19 30 22L10 34Q3 37 3 30L3 25L12 20L3 19Z" />
+      </svg>
+      ClipForge
+    </span>
+  );
+}
+export function Icon({
+  icon: I,
+  label,
+  on,
+  disabled,
+  action,
+}: {
+  icon: LucideIcon;
+  label: string;
+  on?: boolean;
+  disabled?: boolean;
+  action: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={"icon " + (on ? "on" : "")}
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={action}
+    >
+      <I size={16} />
+    </button>
+  );
+}
+export function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  return (
+    <dialog
+      aria-label={title}
+      ref={ref}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+    >
+      <div className="row spread">
+        <h2>{title}</h2>
+        <Icon icon={X} label="Close" action={close} />
+      </div>
+      {children}
+    </dialog>
+  );
+}
+export function Num({
+  label,
+  value,
+  min = 0,
+  max = 100,
+  step = 1,
+  change,
+}: {
+  label: string;
+  value: number;
+  min?: number;
+  max?: number;
+  step?: number;
+  change: (v: number) => void;
+}) {
+  return (
+    <label className="field">
+      {label}
+      <input
+        aria-label={label}
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => change(+e.target.value)}
+      />
+      <input
+        aria-label={label + " value"}
+        type="number"
+        step={step}
+        min={min}
+        max={max}
+        value={+value.toFixed(3)}
+        onChange={(e) => change(Math.max(min, Math.min(max, +e.target.value)))}
+      />
+    </label>
+  );
+}
+export function Pick({
+  label,
+  items,
+  value,
+  change,
+}: {
+  label: string;
+  items: (number | string)[];
+  value: string | number;
+  change: (v: string) => void;
+}) {
+  return (
+    <label className="field">
+      {label}
+      <select aria-label={label} value={value} onChange={(e) => change(e.target.value)}>
+        {items.map((i) => (
+          <option key={i}>{i}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+export function Color({
+  label,
+  value,
+  change,
+}: {
+  label: string;
+  value: string;
+  change: (v: string) => void;
+}) {
+  return (
+    <label className="field">
+      {label}
+      <input type="color" value={value} onChange={(e) => change(e.target.value)} />
+    </label>
+  );
+}
+export function Gallery({
+  value,
+  choose,
+  items = presets,
+}: {
+  value: string;
+  choose: (s: Style) => void;
+  items?: Style[];
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let frame = 0,
+      prev = -100;
+    function tick(t: number) {
+      if (t - prev > 65) {
+        prev = t;
+        ref.current?.querySelectorAll("canvas").forEach((el, i) => {
+          const r = el.getBoundingClientRect();
+          if (r.bottom < 0 || r.top > innerHeight) return;
+          const ctx = el.getContext("2d")!;
+          ctx.clearRect(0, 0, el.width, el.height);
+          drawWords(ctx, sampleWords.slice(0, 3), 200 + (t % 1150), {
+            ...items[i],
+            size: items[i].size * 2.7,
+            y: 50,
+            width: 86,
+            lines: 1,
+          });
+        });
+      }
+      frame = requestAnimationFrame(tick);
+    }
+    tick(0);
+    return () => cancelAnimationFrame(frame);
+  }, [items]);
+  return (
+    <div ref={ref} className="gallery">
+      {items.map((s) => (
+        <button
+          type="button"
+          key={s.preset}
+          className={s.preset === value ? "selected" : ""}
+          onClick={() => choose(s)}
+        >
+          <canvas width="380" height="148" />
+          {s.preset}
+        </button>
+      ))}
+    </div>
+  );
+}

@@ -1,0 +1,69 @@
+# ClipForge
+
+Local-first short-form video editing for desktop Chrome. Import media, generate timed words with Whisper, edit a multi-track sequence and download a composited MP4 or WebM. No sign-in or paid API.
+
+## Run locally
+
+Use Node.js 24 or 26 with npm. From this directory run the following commands.
+
+```sh
+npm ci
+npm run setup
+npm run dev -- --host 127.0.0.1
+```
+
+Open the URL Vite prints. Keep using the same browser profile, host and port to see the same projects. For the preinstalled workspace, run only the last command, or run `npm run preview` to serve an existing production build. Opening index.html directly cannot start workers or load the model.
+
+Setup copies the ONNX WebAssembly runtime and downloads approximately 44 MB of [Xenova Whisper Tiny](https://huggingface.co/Xenova/whisper-tiny) from a pinned revision. Files already present are reused. The browser requests those assets from this app's origin when transcribing. Your audio stays on the device. Single-threaded CPU inference runs in a worker. Expect slower operation on older laptops. No GPU or API key is required.
+
+## Try a complete edit
+
+1. Choose **Try sample project** to explore the narrated mountain clip. For your own footage choose **Start editing — Free**. Import through Media or drop a file. The first visual file sets the original ratio.
+2. Select a clip, open **Captions**, choose a language and click **Generate Auto Captions**. Whisper processes the source audio. Review the words, click a word to seek, or change its source times in milliseconds. Use the scissors between words to break a phrase. Change Group size under Layout and click Regroup to rebuild phrases.
+3. Choose **Templates** and select one of 15 presets. Adjust color, position, mode and animation on the right. Drag on the preview in Captions or Templates to position captions. Other tools move the selected visual. Text and overlays have drag handles for rotation and scaling.
+4. Drag clip edges to trim. Drag the middle to move. Scroll vertically for additional tracks. Drop library items on V2 or A2 to layer them. To dissolve, overlap two videos and apply Crossfade to the upper incoming clip. Join split works on successive source-contiguous pieces at the same speed, retaining the first piece's visual settings.
+5. Under Audio, review quiet ranges before applying cuts. Click a time to listen or uncheck a cut to keep it. Higher thresholds are more sensitive. Import MP3 or WAV and enable Duck music on the music clip. Add images using Overlays. Use Background for canvas color, custom dimensions and blur behind footage set to Fit.
+6. Choose **Export video** and set the format, frame rate, quality and short edge. At 9:16, 1080 means 1080 × 1920. For a custom size choose the custom short edge from the list. Click Start export, then Download video. The size estimate uses nominal bitrates. Stay on the page during rendering.
+
+Space plays or pauses. S splits at the playhead. Delete removes a clip. Left and right step at 30 fps. Ctrl or Cmd with Z undoes, Shift+Z redoes, and S saves. The ripple delete button closes the gap on that lane.
+
+## Storage and privacy
+
+Project snapshots and original files live in IndexedDB. Autosave waits 350 ms after an edit. Refresh resumes the current project in that tab. Closing the tab, a crash before autosave, private browsing, quota eviction or clearing site data can lose changes or projects. Use My projects → Back up project to download a .clipforge archive containing the originals and edit metadata. Import project creates a separate copy. Treat archives as private media. Use trusted archives only. Avoid editing the same project in two tabs.
+
+## Verification
+
+Install desktop Chrome and put ffmpeg and ffprobe on PATH for end-to-end testing. Use Chrome with H.264 and AAC support. Port 5213 must be available. The integration test imports a source module and uses the Vite development server.
+
+```sh
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npm run e2e
+```
+
+For a production bundle browser test in PowerShell, run `$env:PRODUCTION='1'; npx playwright test editor` after building, then clear the environment variable. The tests decode rendered pixels, inspect tracks and durations, test real Whisper separately, and check IndexedDB recovery and backup restoration. No speech data is mocked for imported media.
+
+## Deploy on Vercel
+
+Import the GitHub repository with the repository root as the project directory. Keep the settings in vercel.json. The build runs setup automatically to prepare Whisper and the WebAssembly runtime. No environment variables are required. The build needs network access to npm and Hugging Face. After deployment, open the sample project and try Generate Auto Captions in Chrome.
+
+## Other static hosting
+
+Use npm ci, npm run setup and npm run build. Serve the entire dist directory at the origin root over HTTPS with standard JS, WASM and video MIME types and support for byte-range requests. Avoid rewriting missing model requests to index.html. Use long-lived cache headers for hashed assets, revalidate index.html and unversioned model paths. A static host is sufficient. There is no media upload endpoint, account service or processing database.
+
+Optional Docker setup builds the same static app. Internet access is required during build. Run `docker build -t clipforge .` then `docker run --rm -p 127.0.0.1:8080:80 clipforge`. Open http://127.0.0.1:8080. Docker is optional and the image has not been exercised on this workstation.
+
+## Practical limits
+
+- Designed for short projects on a desktop, with an editor minimum of 1080 × 640. The marketing site is responsive. Test coverage centers on Windows Chrome. Browser decoders determine supported codecs inside MP4, MOV and WebM. Prefer H.264/AAC MP4. An undecodable audio stream is flagged and plays silently.
+- Per-source limits are 512 MiB and 30 minutes. Raw PCM, active decoders and encoded output consume memory. Many layers, long files and 4K can exhaust resources. Export checks encoder availability. Use lower resolutions or WebM if MP4 encoding is unavailable. Frame seeking on long GOP footage can be slow. No full proxy generation or server fallback is included.
+- The timeline has two picture tracks, two audio lanes, an overlay lane, a title lane and a source-linked caption lane. Overlapping items share a row. Silence cuts ripple the selected lane. Detached audio is independent. Cut before detaching to keep dialogue synchronized. Playback speed changes pitch. Ducking uses signal levels and can respond to loud non-speech sounds.
+- Whisper Tiny is fallible. Automatic detection scores language tokens on the first 30 seconds. Set the language manually for noisy intros. No confidence is invented. SRT/VTT import keeps one item per timed cue. Phrase-only cues do not gain individual word timing. Import against the original source clock. Subtitle export maps visible time intervals through edits. Caption styling is project-wide. Font fallback, emoji, Arabic shaping, and mixed-direction text vary by system.
+- Commercial release would still need broader device, accessibility, localization, long-media and resource testing. See ARCHITECTURE.md and IMPLEMENTATION_PLAN.md.
+
+## Assets
+
+The original Summit.mp4 example combines a generated mountain image, an FFmpeg camera move and locally synthesized narration of an original script. Its authored sample timings are separate from transcription. Inter and Anton are bundled through Fontsource. The public directory includes license notices for both fonts, Whisper, ONNX Runtime, Transformers.js, React, Lucide, Zustand, idb and Mediabunny. Dependency versions are recorded in package-lock.json.
+

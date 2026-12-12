@@ -1,0 +1,60 @@
+import { test, expect } from "vitest";
+import { signature } from "../src/media";
+import { readFileSync } from "node:fs";
+import { clip, split, state, source, trim, move, local, cut } from "../src/model";
+test("checks media bytes", () => {
+  expect(signature(readFileSync("public/Summit.mp4"))).toContain("mp4");
+  expect(signature(new Uint8Array(30))).toEqual([]);
+});
+test("trim split move on source clock", () => {
+  const c = { ...clip(), speed: 2 };
+  const [, b] = split(trim(c, 100, 2000), 600);
+  expect(b.offset).toBe(1200);
+  expect(source(move(b, 5000), 5100)).toBe(1400);
+  expect(local(b, 1400)).toBe(700);
+});
+test("history", () => {
+  state().edit({ name: "Cut" });
+  state().undo();
+  expect(state().p.name).toBe("Untitled project");
+  state().redo();
+  expect(state().p.name).toBe("Cut");
+});
+test("removing gaps retains offsets", () => {
+  const parts = cut(clip(), [
+    [100, 300],
+    [600, 900],
+  ]);
+  expect(parts[2].start).toBe(400);
+  expect(parts[2].offset).toBe(900);
+});
+import { visible, sampleWords, presets } from "../src/captions";
+import { readSubs, writeSubs } from "../src/subtitles";
+test("seeking and gaps", () => {
+  expect(presets.length).toBe(15);
+  for (const [t, n] of [
+    [1000, 1],
+    [1900, 0],
+    [120, 1],
+    [119, 0],
+  ])
+    expect(visible(sampleWords, t, "Single Word")).toHaveLength(n);
+  expect(visible(sampleWords, 520, "Progressive")).toHaveLength(2);
+});
+test("source cues mapped back after trim", () => {
+  const words = readSubs("1\n00:00:00,300 --> 00:00:00,800\nTest");
+  const p = { ...state().p, clips: [{ ...clip(), offset: 200, words }] };
+  expect(readSubs(writeSubs(p, true))[0].start).toBe(100);
+});
+import { silence } from "../src/audio";
+test("threshold padding", () =>
+  expect(silence(clip("", 0, 0, 200), [1, 1, 0, 0, 0, 0, 0, 0, 1, 1], -30, 100, 20)).toEqual([[60, 140]]));
+import "fake-indexeddb/auto";
+import { save, list, removeProject } from "../src/storage";
+test("round trip IndexedDB", async () => {
+  const p = state().p;
+  await save(p);
+  expect((await list())[0]).toEqual(p);
+  await removeProject(p.id);
+  expect(await list()).toHaveLength(0);
+});

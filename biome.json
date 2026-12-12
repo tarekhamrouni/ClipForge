@@ -1,0 +1,9 @@
+{
+  "formatter": { "indentStyle": "space", "lineWidth": 110 },
+  "linter": {
+    "rules": {
+      "style": { "noDescendingSpecificity": "off", "noNonNullAssertion": "off", "useTemplate": "off" },
+      "complexity": { "noImportantStyles": "off" }
+    }
+  }
+}
