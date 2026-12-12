@@ -4,7 +4,7 @@ The free editor needs no account. Free exports contain a ClipForge watermark. Ma
 
 ## 1. Supabase Auth
 
-Open [Authentication settings](https://supabase.com/dashboard/project/ugbxshtyxekgdudzgbpw/auth/url-configuration) for the supplied project. Set Site URL to the real HTTPS deployment origin. Allow the same URL with a trailing slash as a redirect. Add a development URL only if needed. Enable the Email provider, email confirmation and password recovery. Set a minimum password length of eight or more in Supabase and configure production SMTP for reliable delivery.
+Open [Authentication settings](https://supabase.com/dashboard/project/ugbxshtyxekgdudzgbpw/auth/url-configuration) for the supplied project. Set Site URL to the real HTTPS deployment origin. Allow the same URL with a trailing slash as a redirect. Add a development URL only if needed. Enable the Email provider and password recovery. In [Sign In / Providers](https://supabase.com/dashboard/project/ugbxshtyxekgdudzgbpw/auth/providers), turn off Confirm email and save changes. This project-wide setting lets new users sign in immediately without proving ownership of their address. Keep billing linked to the Supabase user ID. Set a minimum password length of eight or more in Supabase and configure production SMTP for reliable delivery.
 
 The two public values supplied for this project are defaults in src/publicConfig.ts. The matching NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY variables override them on Vercel. Use the same values for build and runtime. [Supabase password storage](https://supabase.com/docs/guides/auth/password-security) uses salted bcrypt hashes. No password table, SQL migration or service-role key is needed. The SDK manages the signed-in session. Sign-out leaves local files in the browser. People sharing a browser profile can see local projects.
 
@@ -27,7 +27,7 @@ The app redirects to Stripe-hosted [Checkout](https://docs.stripe.com/api/checko
 ## 4. Verify before launch
 
 1. Open a private window. Export a free clip and check the watermark. Try automatic captions and choose Create account.
-2. Confirm the email, log in, select Upgrade and verify that Stripe shows USD 10 per month. Complete checkout in test mode. Test the cancel path separately.
+2. Check that signup immediately opens the signed-in account without an email link. Reload, select Upgrade and verify that Stripe shows USD 10 per month. Complete checkout in test mode. Test the cancel path separately.
 3. On return, confirm the account shows Premium. Generate captions, export another clip and confirm that it has no watermark.
 4. Use Manage subscription to cancel. A subscription scheduled to end stays active through the paid period. Once inactive, the next membership check should restore the free plan. Test password recovery and sign-out.
 5. For launch, set the live Stripe key and live monthly price on Production and redeploy.

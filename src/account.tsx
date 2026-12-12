@@ -172,17 +172,16 @@ export function AccountDialog() {
       go("account");
       notify("Password updated.");
     } else if (mode === "signup") {
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: { emailRedirectTo: redirect },
-      });
+      const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
       if (error) throw error;
-      if (data.session) go("account");
-      else {
+      if (!data.session) {
         go("login");
-        notify("Check your email to confirm your account, then log in.");
+        notify("Automatic sign-in is unavailable. This project still requires email confirmation.");
+        return;
       }
+      usePlan.setState({ session: data.session });
+      go("account");
+      notify("Account created. You are signed in.");
     } else {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;

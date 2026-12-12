@@ -1,6 +1,6 @@
 # ClipForge
 
-Local-first short-form video editing for desktop Chrome. Import media, generate timed words with Whisper, edit a multi-track sequence and download a composited MP4 or WebM. Free editing includes manual captions and watermarked exports. A verified account and a $10 USD monthly Premium subscription unlock on-device auto captions and watermark-free exports. See [account and billing setup](BILLING.md).
+Local-first short-form video editing for desktop Chrome. Import media, generate timed words with Whisper, edit a multi-track sequence and download a composited MP4 or WebM. Free editing includes manual captions and watermarked exports. A signed-in account and a $10 USD monthly Premium subscription unlock on-device auto captions and watermark-free exports. See [account and billing setup](BILLING.md).
 
 ## Run locally
 

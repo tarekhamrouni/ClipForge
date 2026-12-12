@@ -53,7 +53,7 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
       error,
     } = await supabase.auth.getUser(token);
     if (error || !user?.email || !user.email_confirmed_at)
-      return reply(401, { error: "Sign in with a verified email first." });
+      return reply(401, { error: "Sign in to your account first." });
     const uid = user.id;
     const stripe = new Stripe(key, { maxNetworkRetries: 1, timeout: 9000 });
     const matches = await stripe.customers.list({ email: user.email, limit: 100 });
