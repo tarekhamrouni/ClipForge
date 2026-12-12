@@ -1,10 +1,11 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { afterEach, expect, test, vi } from "vitest";
 import billing from "../api/billing";
-const stripe = vi.hoisted(() => ({ list: vi.fn(), retrieve: vi.fn(), create: vi.fn() }));
+const stripe = vi.hoisted(() => ({ list: vi.fn(), retrieve: vi.fn(), create: vi.fn(), portal: vi.fn() }));
 vi.mock("stripe", () => ({
   default: class {
     customers = { list: async () => ({ data: [{ id: "fixture", metadata: { clipforge_uid: "owner" } }] }) };
+    billingPortal = { sessions: { create: stripe.portal } };
     subscriptions = { list: stripe.list };
     prices = { retrieve: stripe.retrieve };
     checkout = { sessions: { list: async () => ({ data: [] }), create: stripe.create } };
@@ -111,4 +112,30 @@ test("production checkout uses the configured ClipForge product and Vercel domai
     line_items: [{ price: "price_1UlwzAGkx2jIQTNxAPiq2LMx", quantity: 1 }],
     success_url: "https://clipforge.example/?billing=success",
   });
+});
+
+test("live portal uses the supplied configuration and the signed-in customer", async () => {
+  services(null, true);
+  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("STRIPE_SECRET_KEY", "sk_live_fixture");
+  vi.stubEnv("STRIPE_PORTAL_CONFIGURATION_ID", undefined);
+  stripe.portal.mockResolvedValue({ url: "https://portal.example/" });
+  expect(await request("portal")).toEqual({ code: 200, url: "https://portal.example/" });
+  expect(stripe.portal).toHaveBeenCalledWith({
+    customer: "fixture",
+    configuration: "bpc_1UlydoGkx2jIQTNxu7bfPmWB",
+    return_url: "https://example.test/?billing=return",
+  });
+});
+test("test subscriptions use the test portal, including when a subscriber clicks checkout", async () => {
+  services(null, true);
+  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("STRIPE_PORTAL_CONFIGURATION_ID", undefined);
+  stripe.portal.mockResolvedValue({ url: "https://portal.example/" });
+  await request("checkout");
+  expect(stripe.portal.mock.calls[0][0]).not.toHaveProperty("configuration");
+  vi.stubEnv("STRIPE_PORTAL_CONFIGURATION_ID", "bpc_test");
+  await request("portal");
+  expect(stripe.portal.mock.calls[1][0].configuration).toBe("bpc_test");
+  expect(stripe.create).not.toHaveBeenCalled();
 });

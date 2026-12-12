@@ -5,6 +5,7 @@ import { defaultUrl, defaultKey } from "../src/publicConfig.js";
 
 const livePrice = "price_1UlwzAGkx2jIQTNxAPiq2LMx";
 const liveProduct = "prod_VnY51VDNv6n7CX";
+const livePortal = "bpc_1UlydoGkx2jIQTNxu7bfPmWB";
 
 function matchesProduct(plan: Stripe.Price, expected?: string) {
   return !expected || (typeof plan.product === "string" ? plan.product : plan.product?.id) === expected;
@@ -47,6 +48,7 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
     STRIPE_SECRET_KEY: key,
     STRIPE_PRICE_ID,
     STRIPE_PRODUCT_ID,
+    STRIPE_PORTAL_CONFIGURATION_ID,
     APP_URL,
     VERCEL_ENV,
     VERCEL_PROJECT_PRODUCTION_URL,
@@ -119,7 +121,11 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
     const manage = subs.some((s) => !["canceled", "incomplete_expired"].includes(s.status));
     if (action === "status") return membership(premium, manage);
     if (action === "portal" || manage) {
+      const configuration =
+        STRIPE_PORTAL_CONFIGURATION_ID?.trim() ||
+        (production && /^(sk|rk)_live_/.test(key) ? livePortal : undefined);
       const portal = await stripe.billingPortal.sessions.create({
+        ...(configuration ? { configuration } : {}),
         customer: customerId,
         return_url: origin + "/?billing=return",
       });

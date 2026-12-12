@@ -40,9 +40,10 @@ In the ClipForge project, add these environment variables to the intended deploy
 | STRIPE_SECRET_KEY | Stripe server secret from the same mode as the price |
 | STRIPE_PRICE_ID | Optional in Production. Defaults to price_1UlwzAGkx2jIQTNxAPiq2LMx. Set a test price for Preview. |
 | STRIPE_PRODUCT_ID | Optional product check. The default live price is checked against prod_VnY51VDNv6n7CX. |
+| STRIPE_PORTAL_CONFIGURATION_ID | Optional override. Production uses bpc_1UlydoGkx2jIQTNxu7bfPmWB with live keys. Test environments use the Stripe default unless overridden. |
 | APP_URL | Optional on Vercel Production with system variables enabled. Defaults to the project production domain. Set explicitly for previews or a preferred HTTPS domain. |
 
-The app redirects to Stripe-hosted [Checkout](https://docs.stripe.com/api/checkout/sessions/create) and the [billing portal](https://docs.stripe.com/api/billing_portal/sessions/create). Use separate test and live prices, keys and portal configurations. Plain Vite preview and the static Docker image do not run the billing function. Use a Vercel preview deployment with test variables or Vercel dev for payment testing.
+Manage subscription opens a customer-specific session. The [standalone login link](https://billing.stripe.com/p/login/eVqdR9fyye6R2Rzdvaak000) is available separately. The app redirects to Stripe-hosted [Checkout](https://docs.stripe.com/api/checkout/sessions/create) and the [billing portal](https://docs.stripe.com/api/billing_portal/sessions/create). Use separate test and live prices, keys and portal configurations. Plain Vite preview and the static Docker image do not run the billing function. Use a Vercel preview deployment with test variables or Vercel dev for payment testing.
 
 ## 4. Verify before launch
 
