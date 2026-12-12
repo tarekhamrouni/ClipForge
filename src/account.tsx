@@ -11,11 +11,13 @@ const supabase = createClient(
   import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || defaultKey,
 );
 type View = "plans" | "login" | "signup" | "forgot" | "reset" | "account" | null;
-const initial = { premium: false, manage: false, checking: false, issue: "" };
+const initial = { manual: false, expiresAt: null, premium: false, manage: false, checking: false, issue: "" };
 export const usePlan = create<{
   session: Session | null;
   view: View;
   premium: boolean;
+  manual: boolean;
+  expiresAt: string | null;
   manage: boolean;
   checking: boolean;
   issue: string;
@@ -53,7 +55,13 @@ export async function verify() {
     const result = await request("status");
     if (latest !== seq || usePlan.getState().session?.user.id !== id) return false;
     const premium = result.premium === true;
-    usePlan.setState({ premium, manage: result.manage === true, checking: false });
+    usePlan.setState({
+      premium,
+      manual: result.manual === true,
+      expiresAt: result.expiresAt ?? null,
+      manage: result.manage === true,
+      checking: false,
+    });
     return premium;
   } catch (e) {
     if (latest === seq)
@@ -92,7 +100,7 @@ const titles = {
   plans: "ClipForge Premium",
 };
 export function AccountDialog() {
-  const { view, session, premium, manage, checking, issue } = usePlan();
+  const { view, session, premium, manual, expiresAt, manage, checking, issue } = usePlan();
   const [busy, wait] = useState(false),
     [message, notify] = useState(""),
     [email, changeEmail] = useState("");
@@ -136,6 +144,13 @@ export function AccountDialog() {
       window.removeEventListener("focus", refresh);
     };
   }, []);
+  useEffect(() => {
+    if (!manual || !expiresAt) return;
+    const delay = Date.parse(expiresAt) - Date.now();
+    if (delay > 2147483000) return;
+    const timer = setTimeout(() => void verify(), Math.max(500, delay + 250));
+    return () => clearTimeout(timer);
+  }, [manual, expiresAt]);
   if (!view) return null;
   const mode = view;
   function go(v: View) {
@@ -201,11 +216,26 @@ export function AccountDialog() {
             <div className="offer">
               <Crown size={22} />
               <h3>{premium ? "Premium is active" : "Unlock Premium"}</h3>
-              <strong>
-                $10 <small>USD / month</small>
-              </strong>
+              {manual ? (
+                <strong>
+                  Complimentary{" "}
+                  <small>
+                    {expiresAt ? "Until " + new Date(expiresAt).toLocaleString() : "Lifetime access"}
+                  </small>
+                </strong>
+              ) : (
+                <strong>
+                  $10 <small>USD / month</small>
+                </strong>
+              )}
               <p>Generate word-by-word AI captions and export videos without the ClipForge watermark.</p>
-              <small>Monthly subscription. Renews automatically until canceled in the billing portal.</small>
+              <small>
+                {manual
+                  ? manage
+                    ? "Your separate Stripe subscription is unchanged. Manage it below."
+                    : "No payment is required for this grant."
+                  : "Monthly subscription. Renews automatically until canceled in the billing portal."}
+              </small>
             </div>
             {issue && <p role="alert">{issue}</p>}
             {!session ? (
@@ -219,28 +249,30 @@ export function AccountDialog() {
               </>
             ) : (
               <>
-                <button
-                  type="button"
-                  className="primary wide"
-                  disabled={checking}
-                  onClick={() =>
-                    void run(async () => {
-                      if (issue) {
-                        await verify();
-                        return;
-                      }
-                      await billing(manage ? "portal" : "checkout");
-                    })
-                  }
-                >
-                  {checking
-                    ? "Checking membership…"
-                    : issue
-                      ? "Retry billing"
-                      : manage
-                        ? "Manage subscription"
-                        : "Upgrade for $10/month"}
-                </button>
+                {(!manual || manage) && (
+                  <button
+                    type="button"
+                    className="primary wide"
+                    disabled={checking}
+                    onClick={() =>
+                      void run(async () => {
+                        if (issue) {
+                          await verify();
+                          return;
+                        }
+                        await billing(manage ? "portal" : "checkout");
+                      })
+                    }
+                  >
+                    {checking
+                      ? "Checking membership…"
+                      : issue
+                        ? "Retry billing"
+                        : manage
+                          ? "Manage subscription"
+                          : "Upgrade for $10/month"}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="wide quiet"

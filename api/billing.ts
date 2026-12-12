@@ -41,12 +41,14 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
     NEXT_PUBLIC_SUPABASE_URL: url,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publishable,
   } = process.env;
-  if (!key || !price || !site)
-    return reply(503, { error: "Payments are not configured yet. Free editing is available." });
+  let manual = false;
+  let expiresAt: string | null = null;
+  const membership = (paid = false, manage = false) =>
+    reply(200, { premium: manual || paid, manual, expiresAt, manage });
   try {
-    const origin = new URL(site).origin;
     const supabase = createClient(url || defaultUrl, publishable || defaultKey, {
       auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: "Bearer " + token } },
     });
     const {
       data: { user },
@@ -55,6 +57,27 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
     if (error || !user?.email || !user.email_confirmed_at)
       return reply(401, { error: "Sign in to your account first." });
     const uid = user.id;
+    // The user's JWT lets Postgres enforce ownership and expiry via RLS.
+    // Keep Stripe working if this release precedes the database migration.
+    const grant = await supabase
+      .from("premium_grants")
+      .select("premium,expires_at")
+      .eq("user_id", uid)
+      .eq("premium", true)
+      .abortSignal(AbortSignal.timeout(4500))
+      .maybeSingle();
+    if (grant.error) console.warn("Premium grant lookup unavailable", grant.error.code);
+    manual =
+      grant.data?.premium === true &&
+      (grant.data.expires_at === null || Date.parse(grant.data.expires_at) > Date.now());
+    expiresAt = manual ? (grant.data?.expires_at ?? null) : null;
+    if (action === "checkout" && manual)
+      return reply(409, { error: "Premium is already active. Refresh your account." });
+    if (!key || !price || !site) {
+      if (manual && action === "status") return membership();
+      return reply(503, { error: "Payments are not configured yet. Free editing is available." });
+    }
+    const origin = new URL(site).origin;
     const stripe = new Stripe(key, { maxNetworkRetries: 1, timeout: 9000 });
     const matches = await stripe.customers.list({ email: user.email, limit: 100 });
     let customer = matches.data.find((c) => c.metadata.clipforge_uid === uid);
@@ -63,7 +86,7 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
       customer = (
         await stripe.customers.search({ query: "metadata['clipforge_uid']:'" + uid + "'", limit: 1 })
       ).data[0];
-    if (!customer && action === "status") return reply(200, { premium: false, manage: false });
+    if (!customer && action === "status") return membership();
     if (!customer && action === "portal") return reply(404, { error: "No billing profile found." });
     if (!customer)
       customer = await stripe.customers.create(
@@ -76,7 +99,7 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
     ).data.filter((s) => s.metadata.clipforge_uid === uid);
     const premium = subs.some((s) => premiumActive(s, uid, price));
     const manage = subs.some((s) => !["canceled", "incomplete_expired"].includes(s.status));
-    if (action === "status") return reply(200, { premium, manage });
+    if (action === "status") return membership(premium, manage);
     if (action === "portal" || manage) {
       const portal = await stripe.billingPortal.sessions.create({
         customer: customerId,
@@ -114,6 +137,7 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
     );
     return reply(200, { url: session.url });
   } catch {
+    if (manual && action === "status") return membership();
     return reply(502, { error: "Could not reach billing. Try again shortly." });
   }
 }

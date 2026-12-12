@@ -6,7 +6,26 @@ The free editor needs no account. Free exports contain a ClipForge watermark. Ma
 
 Open [Authentication settings](https://supabase.com/dashboard/project/ugbxshtyxekgdudzgbpw/auth/url-configuration) for the supplied project. Set Site URL to the real HTTPS deployment origin. Allow the same URL with a trailing slash as a redirect. Add a development URL only if needed. Enable the Email provider and password recovery. In [Sign In / Providers](https://supabase.com/dashboard/project/ugbxshtyxekgdudzgbpw/auth/providers), turn off Confirm email and save changes. This project-wide setting lets new users sign in immediately without proving ownership of their address. Keep billing linked to the Supabase user ID. Set a minimum password length of eight or more in Supabase and configure production SMTP for reliable delivery.
 
-The two public values supplied for this project are defaults in src/publicConfig.ts. The matching NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY variables override them on Vercel. Use the same values for build and runtime. [Supabase password storage](https://supabase.com/docs/guides/auth/password-security) uses salted bcrypt hashes. No password table, SQL migration or service-role key is needed. The SDK manages the signed-in session. Sign-out leaves local files in the browser. People sharing a browser profile can see local projects.
+The two public values supplied for this project are defaults in src/publicConfig.ts. The matching NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY variables override them on Vercel. Use the same values for build and runtime. [Supabase password storage](https://supabase.com/docs/guides/auth/password-security) uses salted bcrypt hashes. Supabase Auth needs no custom password table or service-role key. The SDK manages the signed-in session. Sign-out leaves local files in the browser. People sharing a browser profile can see local projects.
+
+## Complimentary Premium by email
+
+Run the [one-time SQL migration](supabase/migrations/202612120001_premium_grants.sql) in the [Supabase SQL Editor](https://supabase.com/dashboard/project/ugbxshtyxekgdudzgbpw/sql/new). Deploy the updated Vercel function. No new environment variable or Stripe connection is needed for manual grants.
+
+Ask the recipient to sign up first. If email confirmation is off, independently check the recipient and their account in Authentication → Users. A signup alone does not establish mailbox ownership. The database binds the email to the existing user ID. The stored email records the assignment address. Changing a login address later does not transfer access to another account.
+
+In Table Editor → premium_grants insert a row with email, premium set to true and expires_at blank for lifetime or a future timestamp for temporary access. Leave user_id to the trigger. Alternatively, run this statement in SQL Editor. Replace the example address.
+
+```sql
+insert into public.premium_grants (email, premium, expires_at)
+values ('creator@example.com', true, null)
+on conflict (user_id) do update
+set premium = true, expires_at = excluded.expires_at;
+```
+
+For 30 days, replace null with now() + interval '30 days'. To revoke, delete the row or switch premium to false. The account updates on refresh and before caption generation or export. Granting or revoking complimentary access leaves Stripe billing unchanged. Existing subscribers can still open their billing portal.
+
+Only trusted database administrators should edit this table. The authenticated app can read only the current account's active grant fields. Anonymous users have no table access. Postgres enforces the expiration clock.
 
 ## 2. Stripe
 
@@ -34,6 +53,6 @@ The app redirects to Stripe-hosted [Checkout](https://docs.stripe.com/api/checko
 
 ## How membership works
 
-The Vercel function in api/billing.ts authenticates the user with [Supabase getUser](https://supabase.com/docs/reference/javascript/auth-getuser), matches Stripe customer metadata to the verified user ID and checks [subscriptions](https://docs.stripe.com/api/subscriptions/list) for the configured price and an active status. It reuses open checkout sessions, directs existing subscribers to the portal and accepts no client-selected price. No webhook or local membership table is required. Membership refreshes on sign-in, return, focus, periodically and before the gated actions. The return URL alone cannot grant Premium.
+The Vercel function in api/billing.ts authenticates the user with [Supabase getUser](https://supabase.com/docs/reference/javascript/auth-getuser), matches Stripe customer metadata to the verified user ID and checks [subscriptions](https://docs.stripe.com/api/subscriptions/list) for the configured price and an active status. It reuses open checkout sessions, directs existing subscribers to the portal and accepts no client-selected price. The server combines the Stripe result with the optional Supabase grant. No webhook is required. Membership refreshes on sign-in, return, focus, periodically and before the gated actions. The return URL alone cannot grant Premium.
 
 Membership verification runs on the server. Video processing, model inference and watermark drawing run on the client to keep footage private. A modified client can bypass local restrictions. For stronger protection of paid compute, move rendering and transcription to authenticated server workers. An unavailable billing provider cannot grant new access. Billing failures leave free tools available.
