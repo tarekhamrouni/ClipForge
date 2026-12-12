@@ -45,7 +45,7 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
   const token = req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
   if (!token) return reply(401, { error: "Please sign in first." });
   const {
-    STRIPE_SECRET_KEY: key,
+    STRIPE_SECRET_KEY,
     STRIPE_PRICE_ID,
     STRIPE_PRODUCT_ID,
     STRIPE_PORTAL_CONFIGURATION_ID,
@@ -55,12 +55,14 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
     NEXT_PUBLIC_SUPABASE_URL: url,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publishable,
   } = process.env;
-  const production = VERCEL_ENV === "production";
+  const key = STRIPE_SECRET_KEY?.trim();
+  const live = /^(sk|rk)_live_/.test(key || "");
+  const production = VERCEL_ENV === "production" || (!VERCEL_ENV && live);
   const price = STRIPE_PRICE_ID?.trim() || (production ? livePrice : undefined);
   const product = STRIPE_PRODUCT_ID?.trim() || (price === livePrice ? liveProduct : undefined);
   const site =
     APP_URL?.trim() ||
-    (production && VERCEL_PROJECT_PRODUCTION_URL ? "https://" + VERCEL_PROJECT_PRODUCTION_URL : undefined);
+    (production ? "https://" + (VERCEL_PROJECT_PRODUCTION_URL || "clip-forge-self.vercel.app") : undefined);
   let manual = false;
   let expiresAt: string | null = null;
   const membership = (paid = false, manage = false) =>
@@ -93,11 +95,19 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
     expiresAt = manual ? (grant.data?.expires_at ?? null) : null;
     if (action === "checkout" && manual)
       return reply(409, { error: "Premium is already active. Refresh your account." });
-    if (!key || key.startsWith("pk_") || !price || !site) {
+    function unavailable(reason: string) {
       if (manual && action === "status") return membership();
-      return reply(503, { error: "Payments are not configured yet. Free editing is available." });
+      return reply(503, { error: "Billing unavailable. " + reason + " Free editing is available." });
     }
-    const origin = new URL(site).origin;
+    if (!key) return unavailable("The deployment is missing the Stripe server key.");
+    if (key.startsWith("pk_"))
+      return unavailable("A Stripe publishable key was configured instead of a server key.");
+    if (!/^(sk|rk)_(live|test)_\S+$/.test(key))
+      return unavailable("The Stripe server key format is invalid.");
+    if (!price) return unavailable("The subscription price is missing.");
+    if (price === livePrice && !live) return unavailable("The live plan requires a live Stripe server key.");
+    if (action !== "status" && !site) return unavailable("The billing return URL is missing.");
+    const origin = action === "status" ? "" : new URL(site!).origin;
     const stripe = new Stripe(key, { maxNetworkRetries: 1, timeout: 9000 });
     const matches = await stripe.customers.list({ email: user.email, limit: 100 });
     let customer = matches.data.find((c) => c.metadata.clipforge_uid === uid);
@@ -161,8 +171,12 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
       { idempotencyKey: "clipforge-" + uid + "-" + price + "-" + Math.floor(Date.now() / 60000) },
     );
     return reply(200, { url: session.url });
-  } catch {
+  } catch (error) {
     if (manual && action === "status") return membership();
+    if (error instanceof Error && error.name === "StripeAuthenticationError")
+      return reply(503, { error: "Billing unavailable. Stripe rejected the server key." });
+    if (error instanceof Error && error.name === "StripePermissionError")
+      return reply(503, { error: "Billing unavailable. Stripe requires additional permissions." });
     return reply(502, { error: "Could not reach billing. Try again shortly." });
   }
 }

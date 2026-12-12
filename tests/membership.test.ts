@@ -18,7 +18,7 @@ afterEach(() => {
 });
 function services(grant: null | { premium: boolean; expires_at: string | null }, paid: boolean) {
   vi.stubEnv("APP_URL", "https://example.test");
-  vi.stubEnv("STRIPE_SECRET_KEY", "fixture");
+  vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_fixture");
   vi.stubEnv("STRIPE_PRICE_ID", "monthly");
   vi.stubEnv("STRIPE_PRODUCT_ID", "");
   vi.stubGlobal("fetch", async (input: string | URL) => {
@@ -93,6 +93,7 @@ test("a complimentary user can still manage an existing subscription", async () 
 test("production checkout uses the configured ClipForge product and Vercel domain", async () => {
   services(null, false);
   vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("STRIPE_SECRET_KEY", "sk_live_fixture");
   vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "clipforge.example");
   for (const k of ["APP_URL", "STRIPE_PRICE_ID", "STRIPE_PRODUCT_ID"]) vi.stubEnv(k, undefined);
   const plan = {
@@ -138,4 +139,36 @@ test("test subscriptions use the test portal, including when a subscriber clicks
   await request("portal");
   expect(stripe.portal.mock.calls[1][0].configuration).toBe("bpc_test");
   expect(stripe.create).not.toHaveBeenCalled();
+});
+
+test("billing reports distinct configuration problems without disclosing keys", async () => {
+  services(null, false);
+  for (const [key, reason] of [
+    ["", "missing the Stripe server key"],
+    ["pk_live_fixture", "publishable key"],
+    ["other_fixture", "format is invalid"],
+  ]) {
+    vi.stubEnv("STRIPE_SECRET_KEY", key);
+    const result = await request();
+    expect(result).toMatchObject({ code: 503, error: expect.stringContaining(reason) });
+    expect(JSON.stringify(result)).not.toContain("fixture");
+  }
+});
+test("membership does not depend on a checkout return URL", async () => {
+  services(null, true);
+  vi.stubEnv("APP_URL", undefined);
+  vi.stubEnv("VERCEL_ENV", "preview");
+  expect(await request()).toMatchObject({ premium: true, code: 200 });
+  expect(await request("portal")).toMatchObject({ code: 503, error: expect.stringContaining("return URL") });
+});
+test("live billing has a stable return domain when Vercel system variables are off", async () => {
+  services(null, true);
+  vi.stubEnv("STRIPE_SECRET_KEY", "  sk_live_fixture  ");
+  for (const name of ["VERCEL_ENV", "VERCEL_PROJECT_PRODUCTION_URL", "STRIPE_PRICE_ID", "APP_URL"])
+    vi.stubEnv(name, undefined);
+  stripe.portal.mockResolvedValue({ url: "https://portal.example/" });
+  expect(await request("portal")).toMatchObject({ code: 200 });
+  expect(stripe.portal.mock.calls[0][0].return_url).toBe(
+    "https://clip-forge-self.vercel.app/?billing=return",
+  );
 });
