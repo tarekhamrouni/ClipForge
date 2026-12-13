@@ -19,6 +19,7 @@ export function pages(handler: (req: ApiRequest, res: ApiResponse, settings: Set
       APP_URL: env.APP_URL || new URL(request.url).origin,
       STRIPE_SECRET_KEY: production ? env.STRIPE_SECRET_KEY : undefined,
       STRIPE_PRICE_ID: env.STRIPE_PRICE_ID,
+      STRIPE_AUTOMATIC_TAX: env.STRIPE_AUTOMATIC_TAX,
       STRIPE_PRODUCT_ID: env.STRIPE_PRODUCT_ID,
       STRIPE_PORTAL_CONFIGURATION_ID: env.STRIPE_PORTAL_CONFIGURATION_ID,
       SUPABASE_SECRET_KEY: production ? env.SUPABASE_SECRET_KEY : undefined,

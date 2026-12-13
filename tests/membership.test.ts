@@ -154,6 +154,19 @@ test("Cloudflare checkout uses the USD monthly plan and returns to Pages on succ
   expect(await (await onRequest({ request, env })).json()).toEqual({ url: "https://checkout.example/current" });
   expect(stripe.expire).toHaveBeenCalledTimes(1);
   expect(stripe.create).toHaveBeenCalledTimes(1);
+  expect(stripe.create.mock.calls[0][0]).not.toHaveProperty("automatic_tax");
+  stripe.pending.mockResolvedValueOnce({
+    data: [{ ...stripe.create.mock.calls[0][0], id: "untaxed", url: "https://checkout.example/untaxed" }],
+  });
+  const taxed = await onRequest({ request, env: { ...env, STRIPE_AUTOMATIC_TAX: "true" } });
+  expect(taxed.status).toBe(200);
+  expect(stripe.expire).toHaveBeenCalledWith("untaxed");
+  expect(stripe.create.mock.calls[1][0]).toMatchObject({
+    automatic_tax: { enabled: true },
+    billing_address_collection: "required",
+    customer_update: { address: "auto" },
+  });
+  expect(stripe.create.mock.calls[1][1].idempotencyKey).not.toBe(stripe.create.mock.calls[0][1].idempotencyKey);
   expect(stripe.create.mock.calls[0][0]).toMatchObject({
     mode: "subscription",
     line_items: [{ price: "price_1UlzHAGkx2jIQTNxWiWsqG7F", quantity: 1 }],

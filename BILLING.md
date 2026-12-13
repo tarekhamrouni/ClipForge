@@ -1,6 +1,10 @@
-# Enable accounts and Premium on Vercel
+# Enable accounts and Premium on Cloudflare Pages or Vercel
 
 The free editor needs no account. Free exports contain a ClipForge watermark. Manual captions, subtitle import and all existing timeline tools remain available. Premium unlocks automatic speech transcription and clean exports for **USD 10 per month**.
+
+## Stripe Tax for new subscriptions
+
+Automatic tax is off by default. Check the product tax code, price tax behavior and active registrations in Stripe before enabling it. Set the server variable `STRIPE_AUTOMATIC_TAX=true` and redeploy to enable tax calculation for new checkout sessions. Checkout collects a billing address and saves it to the Stripe customer. The next checkout replaces an open session with different tax settings. Existing subscriptions are unchanged.
 
 ## 1. Supabase Auth
 

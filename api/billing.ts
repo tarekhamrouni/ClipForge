@@ -226,17 +226,28 @@ export async function handleBilling(req: ApiRequest, res: ApiResponse, settings:
     );
     const success_url = origin + "/?billing=success";
     const cancel_url = origin + "/?billing=cancel";
+    const automaticTax = settings.STRIPE_AUTOMATIC_TAX === "true";
+    const reusable = (session: Stripe.Checkout.Session) =>
+      session.success_url === success_url &&
+      session.cancel_url === cancel_url &&
+      !!session.automatic_tax?.enabled === automaticTax;
     // A session opened before migration still points at the old deployment.
     // Retire it before offering a second payable subscription link.
     for (const s of matching) {
-      if (s.success_url !== success_url || s.cancel_url !== cancel_url)
-        await stripe.checkout.sessions.expire(s.id);
+      if (!reusable(s)) await stripe.checkout.sessions.expire(s.id);
     }
-    const existing = matching.find((s) => s.success_url === success_url && s.cancel_url === cancel_url);
+    const existing = matching.find(reusable);
     if (existing?.url) return reply(200, { url: existing.url });
     const session = await stripe.checkout.sessions.create(
       {
         mode: "subscription",
+        ...(automaticTax
+          ? {
+              automatic_tax: { enabled: true },
+              billing_address_collection: "required" as const,
+              customer_update: { address: "auto" as const },
+            }
+          : {}),
         customer: customerId,
         client_reference_id: uid,
         line_items: [{ price, quantity: 1 }],
@@ -245,7 +256,11 @@ export async function handleBilling(req: ApiRequest, res: ApiResponse, settings:
         success_url,
         cancel_url,
       },
-      { idempotencyKey: "clipforge-" + uid + "-" + price + "-" + origin + "-" + Math.floor(Date.now() / 60000) },
+      {
+        idempotencyKey: [
+          "clipforge", uid, price, origin, ...(automaticTax ? ["tax"] : []), Math.floor(Date.now() / 60000),
+        ].join("-"),
+      },
     );
     return reply(200, { url: session.url });
   } catch (error) {
