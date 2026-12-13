@@ -2,8 +2,12 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import { defaultUrl, defaultKey } from "../src/publicConfig.js";
+import type { ApiRequest, ApiResponse, Settings } from "../server/platform.js";
 
 export default async function account(req: IncomingMessage, res: ServerResponse) {
+  return handleAccount(req, res, process.env);
+}
+export async function handleAccount(req: ApiRequest, res: ApiResponse, settings: Settings) {
   res.setHeader("Content-Type", "application/json");
   res.setHeader("Cache-Control", "private, no-store");
   function reply(status: number, body: object) {
@@ -20,11 +24,11 @@ export default async function account(req: IncomingMessage, res: ServerResponse)
     SUPABASE_SECRET_KEY,
     NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-  } = process.env;
+  } = settings;
   const secret = SUPABASE_SECRET_KEY?.trim(),
     key = STRIPE_SECRET_KEY?.trim();
   // Preview shares production authentication. Only the production site can close accounts.
-  if (VERCEL_ENV !== "production" || !secret || !key || !/^(sk|rk)_live_/.test(key))
+  if ((settings.APP_ENV ?? VERCEL_ENV) !== "production" || !secret || !key || !/^(sk|rk)_live_/.test(key))
     return reply(503, {
       error: "Self-service deletion is unavailable. Please contact support for deletion.",
     });

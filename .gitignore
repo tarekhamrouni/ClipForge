@@ -8,3 +8,6 @@ public/runtime
 .env.*
 !.env.example
 .vercel
+.wrangler
+.dev.vars
+.dev.vars.*

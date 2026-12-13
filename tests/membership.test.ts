@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { afterEach, expect, test, vi } from "vitest";
 import billing from "../api/billing";
+import { onRequest } from "../functions/api/billing";
 const stripe = vi.hoisted(() => ({
   list: vi.fn(),
   retrieve: vi.fn(),
@@ -99,6 +100,22 @@ test("a complimentary user can still manage an existing subscription", async () 
   });
 });
 
+test("Cloudflare returns to its own hostname and ignores live credentials on previews", async () => {
+  services(null, true);
+  const request = new Request("https://clipforge.example.org/api/billing?action=portal", {
+    method: "POST",
+    headers: { Authorization: "Bearer fixture" },
+  });
+  const env = { APP_ENV: "production", STRIPE_SECRET_KEY: "sk_live_fixture" };
+  stripe.portal.mockResolvedValue({ url: "https://portal.example/" });
+  expect((await onRequest({ request, env })).status).toBe(200);
+  expect(stripe.portal.mock.calls[0][0].return_url).toBe("https://clipforge.example.org/?billing=return");
+  expect((await onRequest({ request, env: { ...env, APP_ENV: "preview" } })).status).toBe(503);
+  expect((await onRequest({ request, env: { ...env, STRIPE_SECRET_KEY: "sk_test_fixture" } })).status).toBe(
+    503,
+  );
+  expect(stripe.portal).toHaveBeenCalledTimes(1);
+});
 test("production checkout uses the configured ClipForge product and Vercel domain", async () => {
   services(null, false);
   vi.stubEnv("VERCEL_ENV", "production");

@@ -2,6 +2,29 @@ import { env, pipeline, Tensor } from "@huggingface/transformers";
 env.allowLocalModels = true;
 env.allowRemoteModels = false;
 env.localModelPath = "/models/";
+if (import.meta.env.PROD) {
+  // Pages serves both halves as static files. Join them only in the transcription worker.
+  const decoder = "/models/Xenova/whisper-tiny/onnx/decoder_model_merged_quantized.onnx";
+  env.useCustomCache = true;
+  env.customCache = {
+    async match(path: string) {
+      if (path !== decoder) return undefined;
+      const parts = await Promise.all(
+        [0, 1].map(async (i) => {
+          const response = await fetch(decoder + ".part" + i);
+          if (!response.ok || response.headers.get("content-type")?.includes("text/html"))
+            throw Error("Missing speech model part");
+          return response.blob();
+        }),
+      );
+      const model = new Blob(parts, { type: "application/octet-stream" });
+      return new Response(model, { headers: { "Content-Length": String(model.size) } });
+    },
+    async put() {
+      /* Static files use the browser HTTP cache. */
+    },
+  };
+}
 const wasm = env.backends.onnx.wasm!;
 wasm.numThreads = 1;
 wasm.wasmPaths = self.location.origin + "/runtime/";

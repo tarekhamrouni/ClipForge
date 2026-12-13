@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import { defaultUrl, defaultKey } from "../src/publicConfig.js";
+import type { ApiRequest, ApiResponse, Settings } from "../server/platform.js";
 
 const livePrice = "price_1UlzHAGkx2jIQTNxWiWsqG7F";
 const liveProduct = "prod_VnY51VDNv6n7CX";
@@ -33,6 +34,9 @@ export function premiumActive(
   );
 }
 export default async function billing(req: IncomingMessage, res: ServerResponse) {
+  return handleBilling(req, res, process.env);
+}
+export async function handleBilling(req: ApiRequest, res: ApiResponse, settings: Settings) {
   res.setHeader("Content-Type", "application/json");
   res.setHeader("Cache-Control", "private, no-store");
   function reply(code: number, body: object) {
@@ -58,10 +62,11 @@ export default async function billing(req: IncomingMessage, res: ServerResponse)
     VERCEL_PROJECT_PRODUCTION_URL,
     NEXT_PUBLIC_SUPABASE_URL: url,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publishable,
-  } = process.env;
+  } = settings;
   const key = STRIPE_SECRET_KEY?.trim();
   const live = /^(sk|rk)_live_/.test(key || "");
-  const production = VERCEL_ENV === "production" || (!VERCEL_ENV && live);
+  const production =
+    (settings.APP_ENV ?? VERCEL_ENV) === "production" || (!settings.APP_ENV && !VERCEL_ENV && live);
   const configuredPrice = STRIPE_PRICE_ID?.trim();
   // Older deployments pinned the product's 100 SEK default price.
   const price =

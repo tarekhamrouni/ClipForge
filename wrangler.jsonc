@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "clipforge",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-01-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": { "APP_ENV": "preview" },
+  "env": {
+    "preview": { "vars": { "APP_ENV": "preview" } },
+    "production": { "vars": { "APP_ENV": "production" } }
+  }
+}

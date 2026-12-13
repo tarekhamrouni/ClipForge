@@ -47,7 +47,7 @@ async function request(action: Destination | "status" | "details") {
     signal: AbortSignal.timeout(20000),
   });
   if (!response.headers.get("content-type")?.includes("application/json"))
-    throw Error("Billing needs the Vercel API. Free editing is available.");
+    throw Error("The billing service is unavailable. Free editing is available.");
   const data = await response.json();
   if (!response.ok) throw Error(data.error || "Could not verify subscription.");
   return data;

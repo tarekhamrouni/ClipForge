@@ -5,8 +5,9 @@
   "scripts": {
     "test": "vitest run tests/core.test.ts tests/grants.test.ts tests/membership.test.ts tests/account.test.ts",
     "dev": "vite",
-    "build": "tsc && vite build",
-    "lint": "biome lint src tests api",
+    "build": "tsc && vite build && node package-assets.mjs",
+    "pages:dev": "wrangler pages dev dist --port 5213",
+    "lint": "biome lint src tests api functions server",
     "e2e": "playwright test",
     "setup": "node setup.mjs",
     "preview": "vite preview",
@@ -40,7 +41,8 @@
     "fake-indexeddb": "^6.2.9",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.173.1"
   },
   "private": true
 }

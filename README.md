@@ -47,6 +47,16 @@ npm run e2e
 
 For a production bundle browser test in PowerShell, run `$env:PRODUCTION='1'; npx playwright test editor` after building, then clear the environment variable. The tests decode rendered pixels, inspect tracks and durations, test real Whisper separately, and check IndexedDB recovery and backup restoration. No speech data is mocked for imported media.
 
+## Deploy on Cloudflare Pages
+
+Connect the ClipForge GitHub repository to Pages, production branch `main`, root directory, build command `npm run build`, output `dist`. Use Node 24 as specified in .node-version. The root `functions` directory and `wrangler.jsonc` are required for billing and account deletion. Uploading only the static directory does not install these APIs. Only /api/* invokes Pages Functions. The build splits the packaged Whisper decoder into two static assets to respect the 25 MiB limit.
+
+Add encrypted Production secrets `STRIPE_SECRET_KEY` and `SUPABASE_SECRET_KEY` in the Cloudflare Pages project settings, then redeploy. Keep secrets out of the repository, browser and Preview. The existing public Supabase configuration and Stripe price, product and portal IDs are built in. Production redirects to the requesting site unless APP_URL is set. Do not copy a Vercel return URL. Preview billing and account deletion are disabled.
+
+In Supabase Authentication URL Configuration, allow the new HTTPS origin with a trailing slash and set the Site URL after verifying the new site. Confirm password recovery with a test mailbox and check the Stripe portal return. Update Stripe public business links and any redirect settings referencing the old domain. Before closing the old site, back up each local project there and import it on the new domain. Accounts and subscriptions use the same services, but browser projects and login sessions do not move between origins.
+
+Run `npm run build` then `npm run pages:dev` for local Pages. To run the production browser tests including packaged speech inference in PowerShell, run `$env:PAGES='1'; npm run e2e` with the local server stopped. Clear PAGES afterward.
+
 ## Deploy on Vercel
 
 Import the GitHub repository with the repository root as the project directory. Keep the settings in vercel.json. The build runs setup automatically to prepare Whisper and the WebAssembly runtime. Configure the Stripe server variables and Supabase redirect URLs in [BILLING.md](BILLING.md) to enable paid features. The build needs network access to npm and Hugging Face. After deployment, open the sample project and try Generate Auto Captions in Chrome.

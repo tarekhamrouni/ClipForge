@@ -158,9 +158,10 @@ function Privacy() {
         Stripe.
       </p>
       <p>
-        Vercel hosts the site and billing API. Hosting and authentication providers may process network
-        addresses, request times, device information and diagnostic logs. Our email provider processes the
-        address and information you send when asking for help.
+        Cloudflare Pages and Vercel provide hosting for ClipForge and its billing API. Hosting and
+        authentication providers may process network addresses, request times, device information and
+        diagnostic logs. Our email provider processes the address and information you send when asking for
+        help.
       </p>
       <h2>Why we process information</h2>
       <p>
@@ -180,7 +181,8 @@ function Privacy() {
         Providers may process data outside your country. Where required, transfers need appropriate safeguards
         such as adequacy decisions or standard contractual clauses. Contact us for details. See the privacy
         notices of <a href="https://supabase.com/privacy">Supabase</a>,{" "}
-        <a href="https://stripe.com/privacy">Stripe</a> and{" "}
+        <a href="https://stripe.com/privacy">Stripe</a>,{" "}
+        <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a> and{" "}
         <a href="https://vercel.com/legal/privacy-policy">Vercel</a>.
       </p>
       <h2>Your choices</h2>
