@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Download } from "lucide-react";
+import { CircleHelp, Download } from "lucide-react";
 import { Modal, Num, Pick } from "./ui";
 import { type Project, duration } from "./model";
 import { download } from "./media";
@@ -8,6 +8,7 @@ import { usePlan, verify, upgrade } from "./account";
 import { settings, encode } from "./export";
 export function ExportDialog({ p, close }: { p: Project; close: () => void }) {
   const [o, update] = useState(settings),
+    [guide, showGuide] = useState(false),
     [name, rename] = useState(p.name),
     [progress, tick] = useState(-1),
     [error, fail] = useState(""),
@@ -92,12 +93,60 @@ export function ExportDialog({ p, close }: { p: Project; close: () => void }) {
           change={(v) => update({ ...o, video: v === "High" ? 16 : v === "Balanced" ? 6 : 3 })}
         />
         <Num
-          label="Video Mbps"
+          label="Bitrate"
+          help={
+            <button
+              type="button"
+              className="icon bitrateHelp"
+              aria-label="Bitrate guide"
+              aria-expanded={guide}
+              aria-controls="bitrateGuide"
+              onClick={() => showGuide(!guide)}
+            >
+              <CircleHelp size={17} />
+            </button>
+          }
           min={1}
           max={60}
           value={o.video}
           change={(video) => update({ ...o, video })}
         />
+        <div id="bitrateGuide" hidden={!guide}>
+          <p>
+            Bitrate is measured in megabits per second (Mbps). Higher settings can preserve more detail and
+            increase file size.
+          </p>
+          <table aria-label="Suggested video bitrates">
+            <thead>
+              <tr>
+                <th>Bitrate</th>
+                <th>Recommended for</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>5 Mbps</td>
+                <td>Smaller files</td>
+              </tr>
+              <tr>
+                <td>10 Mbps</td>
+                <td>Standard 1080p</td>
+              </tr>
+              <tr>
+                <td>15–22 Mbps</td>
+                <td>High-quality 1080p, TikTok and Reels</td>
+              </tr>
+              <tr>
+                <td>25–40 Mbps</td>
+                <td>1440p</td>
+              </tr>
+              <tr>
+                <td>40–60 Mbps</td>
+                <td>4K</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
         <Pick
           label="Audio kbps"
           items={[96, 128, 192, 256, 320]}

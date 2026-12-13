@@ -69,5 +69,12 @@ test("workspace fits browser sizes without changing browser zoom", async ({ page
   }
   await click("Export video");
   await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByLabel("Bitrate value").fill("22");
+  await click("Bitrate guide");
+  await expect(page.getByText("15–22 Mbps")).toBeVisible();
+  await expect(page.locator("#bitrateGuide tbody tr")).toHaveCount(5);
   expect(await page.locator("dialog").evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
+  await click("Bitrate guide");
+  await expect(page.locator("#bitrateGuide")).toBeHidden();
+  await expect(page.getByLabel("Bitrate value")).toHaveValue("22");
 });

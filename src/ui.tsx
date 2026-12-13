@@ -76,6 +76,7 @@ export function Modal({ title, close, children }: { title: string; close: () => 
 }
 export function Num({
   label,
+  help,
   value,
   min = 0,
   max = 100,
@@ -83,15 +84,24 @@ export function Num({
   change,
 }: {
   label: string;
+  help?: ReactNode;
   value: number;
   min?: number;
   max?: number;
   step?: number;
   change: (v: number) => void;
 }) {
+  const Field = help ? "div" : "label";
   return (
-    <label className="field">
-      {label}
+    <Field className="field">
+      {help ? (
+        <span className="row">
+          {label}
+          {help}
+        </span>
+      ) : (
+        label
+      )}
       <input
         aria-label={label}
         type="range"
@@ -110,7 +120,7 @@ export function Num({
         value={+value.toFixed(3)}
         onChange={(e) => change(Math.max(min, Math.min(max, +e.target.value)))}
       />
-    </label>
+    </Field>
   );
 }
 export function Pick({

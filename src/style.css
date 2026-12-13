@@ -811,6 +811,47 @@ fieldset {
   font-size: 12px;
   margin: 2px 0;
 }
+.field .row:has(.bitrateHelp) {
+  gap: 0;
+}
+.bitrateHelp {
+  color: #bda6ff;
+}
+.bitrateHelp[aria-expanded="true"] {
+  background: #9165ff25;
+}
+#bitrateGuide {
+  padding: 12px;
+  margin: 4px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #121219;
+  font-size: 12px;
+  line-height: 1.45;
+}
+#bitrateGuide p {
+  margin: 0 0 8px;
+  color: #cecbd9;
+}
+#bitrateGuide table {
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+}
+#bitrateGuide th {
+  color: #beabff;
+}
+#bitrateGuide :is(th, td) {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+#bitrateGuide td:first-child {
+  white-space: nowrap;
+  padding-right: 12px;
+}
+#bitrateGuide tr:last-child td {
+  border: 0;
+}
 .field select,
 .field input {
   margin-left: auto;
