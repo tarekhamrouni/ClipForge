@@ -1,4 +1,20 @@
 import { test, expect } from "@playwright/test";
+test("home keeps service details in Privacy and footer links usable on phones and desktops", async ({ page }, info) => {
+  await page.goto("/");
+  const footer = page.getByRole("contentinfo");
+  await expect(page.locator(".home")).not.toContainText(/Supabase|Stripe|Whisper|Private by design/i);
+  await expect(footer.locator(".policyLinks a")).toHaveCount(4);
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await footer.scrollIntoViewIfNeeded();
+    await expect(footer).toBeInViewport();
+    expect(await footer.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath("footer-" + width + ".png") });
+  }
+  await footer.getByText("Privacy Policy").click();
+  await expect(page.locator("article")).toContainText("Supabase");
+  await expect(page.locator("article")).toContainText("Stripe");
+});
 test("support, policies, contact and navigation fit desktop and phone", async ({ page }, info) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Support", exact: true }).last().click();

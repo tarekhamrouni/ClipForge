@@ -30,7 +30,7 @@ wasm.numThreads = 1;
 wasm.wasmPaths = self.location.origin + "/runtime/";
 self.onmessage = async ({ data: { audio, language } }) => {
   try {
-    self.postMessage({ status: "Loading Whisper Tiny…" });
+    self.postMessage({ status: "Preparing automatic captions…" });
     const model = await pipeline("automatic-speech-recognition", "Xenova/whisper-tiny", {
       dtype: "q8",
       device: "wasm",
@@ -52,7 +52,7 @@ self.onmessage = async ({ data: { audio, language } }) => {
       );
       language = ranking[0][0].slice(2, -2);
     }
-    self.postMessage({ status: "Aligning speech locally (" + language + ")…" });
+    self.postMessage({ status: "Timing captions (" + language + ")…" });
     const result = await model(audio, {
       return_timestamps: "word",
       chunk_length_s: 25,

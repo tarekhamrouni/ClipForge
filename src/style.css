@@ -491,11 +491,25 @@ summary::-webkit-details-marker {
   justify-content: space-between;
 }
 footer.block {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  margin: 0 auto;
+  width: min(90%, 1100px);
   border-top: 1px solid var(--line);
-  padding: 40px 0;
+  padding: 32px 0;
 }
-footer.block p {
-  font-size: 13px;
+@media (max-width: 760px) {
+  footer.block {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  footer.block .policyLinks {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 16px 24px;
+  }
 }
 .dashboard header {
   height: 86px;

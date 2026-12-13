@@ -91,7 +91,8 @@ test("account settings and billing on desktop and mobile", async ({ page }, info
   const pending = page.waitForRequest("**/api/billing?action=cancel");
   await click("Cancel plan");
   await pending;
-  await expect(page.getByText("Test portal response")).toBeVisible();
+  await expect(page.getByText(/We couldn’t reach billing/).first()).toBeVisible();
+  await expect(page.getByText("Test portal response")).toHaveCount(0);
   ending = true;
   await click("Refresh");
   await expect(page.getByText(/^Ends /)).toBeVisible();

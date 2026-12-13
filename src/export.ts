@@ -56,7 +56,7 @@ export async function encode(
     !(await canEncodeVideo(codec, { width, height, bitrate: opt.video * 1e6 })) ||
     !(await canEncodeAudio(sound, { numberOfChannels: 2, sampleRate: 48000, bitrate: opt.audio * 1000 }))
   )
-    throw Error("Unsupported encoder or resolution. Try WebM or lower resolution.");
+    throw Error("Your browser can’t export with these settings. Try a different format or a lower resolution.");
   const total = duration(p) / 1000,
     frames = Math.ceil(total * opt.fps);
   const output = new Output({

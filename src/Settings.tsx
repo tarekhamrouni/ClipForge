@@ -204,7 +204,7 @@ function Billing(p: Props) {
             <section className="row spread wrap">
               <div>
                 <h2>Payment method</h2>
-                <p>Manage payment details securely in Stripe.</p>
+                <p>Choose how you pay for Premium.</p>
               </div>
               <button type="button" onClick={() => p.open("payment")}>
                 <CreditCard size={16} />

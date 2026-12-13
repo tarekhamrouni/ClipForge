@@ -108,8 +108,8 @@ function Support() {
         <summary>How do I fix captions or missing Premium access?</summary>
         <p>
           Sign in with the account you used at checkout, then select Refresh in{" "}
-          <a href="/?settings=billing">Billing</a>. Allow the speech model to download and select your
-          language if auto-detection struggles. Review the transcript before exporting.
+          <a href="/?settings=billing">Billing</a>. The first time you generate captions, the download can take
+          a few minutes. If the words look wrong, select the spoken language and try again.
         </p>
       </details>
       <details>

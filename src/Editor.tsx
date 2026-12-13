@@ -403,7 +403,7 @@ export default function Editor({ leave }: { leave: () => void }) {
         </div>
       )}
       {exporting && (
-        <Suspense fallback={<div className="toast">Loading encoder…</div>}>
+        <Suspense fallback={<div className="toast">Preparing export…</div>}>
           <ExportDialog p={p} close={() => exportVideo(false)} />
         </Suspense>
       )}

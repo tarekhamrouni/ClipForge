@@ -4,7 +4,6 @@ import {
   ArrowUpRight,
   AudioLines,
   Captions,
-  Check,
   ChevronDown,
   Clapperboard,
   FolderOpen,
@@ -164,19 +163,23 @@ const faq = [
   ],
   [
     "Which files can I import?",
-    "MP4, MOV, WebM, MP3, WAV, PNG, JPG and WebP. The codecs must be supported by your browser. For best results use H.264 and AAC in MP4 on desktop Chrome.",
+    "You can import MP4, MOV, WebM, MP3, WAV, PNG, JPG and WebP files. If a video won’t open, try saving it as an MP4 and opening it in desktop Chrome.",
   ],
   [
     "Where are my projects stored?",
-    "Projects and original files stay in this browser on this device. Clearing site data deletes them. Save finished exports separately.",
+    "Projects stay in the browser you used to edit them. Before clearing site data or switching devices, choose Back up project in My projects. Use Import project to pick up where you left off.",
   ],
   [
-    "How does speech recognition work?",
-    "Multilingual Whisper Tiny runs on your device after the model loads. Review words and timestamps for mistakes, especially with background noise.",
+    "Can I edit automatic captions?",
+    "Yes. With Premium, you can generate captions from speech, correct individual words and adjust their timing. You can also import subtitles for free.",
   ],
   [
     "What can I export?",
-    "MP4 or WebM, when your browser supports the encoders. You can also download timed subtitles as SRT or VTT.",
+    "Save your video as MP4 or WebM, depending on your browser. You can also download subtitles separately as SRT or VTT.",
+  ],
+  [
+    "How do I cancel Premium?",
+    "Open Billing, select Cancel plan and confirm. You’ll keep Premium until the end of your paid period, then return to the free plan.",
   ],
 ];
 export default function Home({
@@ -188,15 +191,16 @@ export default function Home({
   projects: () => void;
   sample: (s: Style) => void;
 }) {
+  const premium = usePlan((state) => state.premium);
   const [s, choose] = useState(presets[0]),
     [menu, expand] = useState(false);
   return (
-    <div className="home">
+    <div className="home" id="top">
       <header>
         <nav className="row spread">
           <Logo />
           <div className={"navlinks " + (menu ? "expanded" : "")}>
-            {["Features", "Templates", "How it works", "Pricing", "FAQ"].map((n) => (
+            {["Features", "Templates", "Pricing", "How it works", "FAQ"].map((n) => (
               <a key={n} onClick={() => expand(false)} href={"#" + n.replaceAll(" ", "")}>
                 {n}
               </a>
@@ -272,8 +276,8 @@ export default function Home({
               [
                 [
                   AudioLines,
-                  "Transcribe on device · Premium",
-                  "Turn speech into editable, timed words with local Whisper.",
+                  "Auto captions · Premium",
+                  "Generate captions from speech, then fine-tune the words, timing and style.",
                 ],
                 [
                   Scissors,
@@ -326,9 +330,9 @@ export default function Home({
             <button
               type="button"
               className="primary"
-              onClick={() => (usePlan.getState().premium ? showAccount("account") : upgrade())}
+              onClick={() => (premium ? showAccount("billing") : upgrade())}
             >
-              View Premium
+              {premium ? "View my plan" : "View Premium"}
             </button>
           </div>
         </section>
@@ -343,7 +347,7 @@ export default function Home({
                   {
                     [
                       "Import footage, images and music from your device.",
-                      "Split the timeline, generate captions and pick a template.",
+                      "Trim your clips, add subtitles and choose a caption style.",
                       "Choose your format, resolution and frame rate, then download.",
                     ][i]
                   }
@@ -364,15 +368,13 @@ export default function Home({
             </details>
           ))}
         </section>
-        <footer className="block">
-          <Logo />
-          <p>
-            <Check size={14} /> Private by design. Editing, transcription and rendering run locally. Your
-            media stays on this device. Supabase handles accounts and Stripe handles payments.
-          </p>
-          <PolicyLinks />
-        </footer>
       </main>
+      <footer className="block">
+        <a href="#top" aria-label="ClipForge – back to top">
+          <Logo />
+        </a>
+        <PolicyLinks />
+      </footer>
     </div>
   );
 }

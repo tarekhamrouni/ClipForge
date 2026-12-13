@@ -49,7 +49,11 @@ async function request(action: Destination | "status" | "details") {
   if (!response.headers.get("content-type")?.includes("application/json"))
     throw Error("The billing service is unavailable. Free editing is available.");
   const data = await response.json();
-  if (!response.ok) throw Error(data.error || "Could not verify subscription.");
+  if (!response.ok) {
+    if (response.status >= 500)
+      throw Error("We couldn’t reach billing. Try again shortly or contact support. You can still edit for free.");
+    throw Error(data.error || "Could not verify subscription.");
+  }
   return data;
 }
 let latest = 0;
@@ -318,8 +322,8 @@ export function AccountDialog() {
               <small>
                 {manual
                   ? manage
-                    ? "Your separate Stripe subscription is unchanged. Manage it below."
-                    : "No payment is required for this grant."
+                    ? "Manage your separate paid subscription below."
+                    : "Your Premium access is free."
                   : "Monthly subscription. Renews automatically until canceled in the billing portal."}
               </small>
             </div>
