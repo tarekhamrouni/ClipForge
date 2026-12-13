@@ -1,0 +1,172 @@
+.editorSizeNote {
+  display: none;
+}
+@media (max-width: 1079px), (max-height: 639px) {
+  .editorSizeNote {
+    display: block;
+    max-width: 380px;
+    margin: 14px auto;
+    padding: 0 12px;
+    line-height: 1.55;
+    color: #d4beff;
+  }
+}
+.infoPage {
+  min-height: 100dvh;
+  background: radial-gradient(ellipse at 68% 0%, #201733, transparent 48%), #0c0c12;
+  padding: 0 28px 80px;
+}
+.infoPage > header,
+.infoLayout {
+  max-width: 1060px;
+  margin: auto;
+}
+.infoPage > header {
+  height: 82px;
+  border-bottom: 1px solid var(--line);
+}
+.infoLayout {
+  display: grid;
+  grid-template-columns: 235px minmax(0, 1fr);
+  gap: clamp(34px, 6vw, 82px);
+  padding-top: 48px;
+}
+.infoLayout nav {
+  position: sticky;
+  top: 24px;
+  align-self: start;
+  display: grid;
+  gap: 6px;
+}
+.infoLayout nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 9px;
+  color: #c3bfce;
+}
+.infoLayout nav a:hover,
+.infoLayout nav a[aria-current] {
+  background: #9165ff25;
+  color: #d4beff;
+}
+.infoPage article {
+  max-width: 690px;
+  overflow-wrap: anywhere;
+}
+.infoPage h1 {
+  font-size: clamp(32px, 4vw, 48px);
+  letter-spacing: -0.05em;
+  margin: 0 0 12px;
+}
+.infoPage h2 {
+  font-size: 21px;
+  letter-spacing: -0.03em;
+  margin: 32px 0 8px;
+}
+.infoPage p,
+.infoPage li,
+.infoPage blockquote {
+  color: #c1bfcc;
+  font-size: 15px;
+  line-height: 1.75;
+}
+.infoPage article a:not(.button),
+.policyNote a,
+.cf-content a.helpLink {
+  color: #ccb8ff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.infoPage blockquote {
+  margin: 16px 0;
+  padding: 12px 20px;
+  border-left: 3px solid #986dff;
+  background: #ffffff06;
+}
+.contactCard {
+  margin-top: 24px;
+  padding: 24px;
+  border: 1px solid #986dff50;
+  border-radius: 16px;
+  background: linear-gradient(125deg, #2c2145, #181524);
+}
+.contactCard h2 {
+  margin-top: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.contactCard select {
+  background: #17141f;
+  min-height: 39px;
+}
+.contactCard small {
+  display: block;
+  margin-top: 16px;
+  line-height: 1.6;
+  color: #c3bfce;
+}
+.infoPage details {
+  border-bottom: 1px solid var(--line);
+  padding: 18px 0;
+}
+.infoPage summary {
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1.6;
+  font-weight: 550;
+}
+.policyLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 22px;
+  font-size: 13px;
+  color: #cec8de;
+}
+.policyLinks a:hover {
+  color: white;
+  text-decoration: underline;
+}
+.home footer.block {
+  flex-wrap: wrap;
+}
+.policyNote {
+  display: block;
+  margin-top: 12px;
+  line-height: 1.6;
+}
+.cf-content .removeAccount {
+  border-color: #ff9e9e45;
+}
+.cf-content .removeAccount button {
+  margin-top: 12px;
+}
+.cf-content .removeAccount form button {
+  margin: 0;
+}
+@media (max-width: 800px) {
+  .infoLayout {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 20px;
+    gap: 26px;
+  }
+  .infoLayout nav {
+    position: static;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    font-size: 13px;
+  }
+  .infoLayout nav a {
+    padding: 9px 5px;
+  }
+  .infoPage {
+    padding-inline: 16px;
+  }
+  .infoPage .brand {
+    font-size: 17px;
+  }
+  .contactCard {
+    padding: 16px;
+  }
+}

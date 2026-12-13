@@ -156,6 +156,7 @@ function Demo({ s, choose, open }: { s: Style; choose: (s: Style) => void; open:
   );
 }
 import { AccountButton, upgrade, usePlan, showAccount } from "./account";
+import { PolicyLinks } from "./Info";
 const faq = [
   [
     "Is ClipForge free to use?",
@@ -200,6 +201,7 @@ export default function Home({
                 {n}
               </a>
             ))}
+            <a href="/support">Support</a>
           </div>
           <div className="row">
             <AccountButton />
@@ -257,6 +259,9 @@ export default function Home({
               Try sample project
             </button>
           </div>
+          <small className="editorSizeNote">
+            For the full editor, use desktop Chrome with a window at least 1080 × 640.
+          </small>
           <Demo s={s} choose={choose} open={() => sample(s)} />
         </section>
         <section className="block" id="Features">
@@ -365,6 +370,7 @@ export default function Home({
             <Check size={14} /> Private by design. Editing, transcription and rendering run locally. Your
             media stays on this device. Supabase handles accounts and Stripe handles payments.
           </p>
+          <PolicyLinks />
         </footer>
       </main>
     </div>

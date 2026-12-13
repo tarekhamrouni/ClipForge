@@ -7,6 +7,7 @@ import { Modal } from "./ui";
 import { state, set } from "./model";
 import { save } from "./storage";
 import { Settings, type Destination } from "./Settings";
+import { PurchaseTerms } from "./Info";
 const supabase = createClient(
   import.meta.env.NEXT_PUBLIC_SUPABASE_URL || defaultUrl,
   import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || defaultKey,
@@ -112,6 +113,15 @@ export function AccountDialog() {
     [email, changeEmail] = useState("");
   useEffect(() => {
     const params = new URLSearchParams(location.search);
+    const fragment = new URLSearchParams(location.hash.slice(1));
+    const expired = [fragment, params].some(
+      (values) => values.get("error_code") === "otp_expired" || values.get("error") === "access_denied",
+    );
+    if (expired || params.get("recover") === "1") {
+      history.replaceState(null, "", location.pathname);
+      showAccount("forgot");
+      if (expired) notify("That link is invalid or has expired. Request a new password reset link.");
+    }
     const billing = params.get("billing");
     const target = billing ? "billing" : params.get("settings");
     if (billing) history.replaceState(null, "", location.pathname);
@@ -186,10 +196,11 @@ export function AccountDialog() {
     const password = String(new FormData(form).get("password") || "");
     const redirect = location.origin + "/";
     if (mode === "forgot") {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: redirect });
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: redirect });
       if (error) throw error;
-      notify("Check your inbox for a password reset link.");
+      notify("If an account exists, check your inbox and spam folder for a password reset link.");
     } else if (mode === "reset") {
+      if (new FormData(form).get("confirm") !== password) throw Error("Passwords must match.");
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
       go("account");
@@ -233,6 +244,33 @@ export function AccountDialog() {
           void verify();
         }}
         open={(target) => void run(() => billing(target))}
+        remove={(password) =>
+          void run(async () => {
+            const { data, error } = await supabase.auth.signInWithPassword({
+              email: session.user.email || "",
+              password,
+            });
+            if (error || !data.session || data.user.id !== session.user.id)
+              throw Error("Could not verify your password. Please try again.");
+            const result = await fetch("/api/account", {
+              method: "DELETE",
+              headers: {
+                Authorization: "Bearer " + data.session.access_token,
+                "X-ClipForge-Confirm": "DELETE",
+              },
+              signal: AbortSignal.timeout(45000),
+            });
+            const body = await result.json();
+            if (!result.ok || body.deleted !== true)
+              throw Error(body.error || "Could not confirm account deletion. Contact support.");
+            await supabase.auth.signOut({ scope: "local" });
+            latest++;
+            usePlan.setState({ ...initial, session: null });
+            changeEmail("");
+            go("login");
+            notify("Account deleted. Local projects remain in this browser.");
+          })
+        }
         update={(values) =>
           void run(async () => {
             const { error } = await supabase.auth.updateUser(values);
@@ -321,6 +359,7 @@ export function AccountDialog() {
                           : "Upgrade for $10/month"}
                   </button>
                 )}
+                {!manual && !manage && <PurchaseTerms />}
                 <button type="button" className="wide quiet" onClick={() => go("billing")}>
                   View billing
                 </button>
@@ -365,7 +404,25 @@ export function AccountDialog() {
                 />
               </label>
             )}
-            {view === "signup" && <small>Use at least eight characters. Creating an account is free.</small>}
+            {view === "reset" && (
+              <label>
+                Confirm password
+                <input type="password" name="confirm" required minLength={8} autoComplete="new-password" />
+              </label>
+            )}
+            {view === "signup" && (
+              <small className="policyNote">
+                Use at least eight characters. Creating an account is free. By signing up you agree to the{" "}
+                <a href="/terms" target="_blank" rel="noreferrer">
+                  terms
+                </a>
+                . Read the{" "}
+                <a href="/privacy" target="_blank" rel="noreferrer">
+                  privacy policy
+                </a>
+                .
+              </small>
+            )}
             <button type="submit" className="primary wide">
               {busy
                 ? "Please wait…"

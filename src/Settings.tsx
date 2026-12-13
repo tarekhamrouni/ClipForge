@@ -12,6 +12,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { Logo } from "./ui";
+import { PurchaseTerms } from "./Info";
 
 export type Destination = "portal" | "checkout" | "payment" | "cancel";
 type Invoice = {
@@ -42,6 +43,7 @@ type Props = {
   go: (page: "account" | "billing" | null) => void;
   update: (values: { password?: string; data?: { display_name: string } }) => void;
   logout: () => void;
+  remove: (password: string) => void;
   open: (target: Destination) => void;
   load: () => Promise<Details>;
   refresh: () => void;
@@ -193,6 +195,7 @@ function Billing(p: Props) {
                   >
                     Upgrade for $10/month
                   </button>
+                  <PurchaseTerms />
                 </>
               )
             )}
@@ -228,6 +231,64 @@ function Billing(p: Props) {
         </button>
       )}
     </>
+  );
+}
+function RemoveAccount(p: Props) {
+  const [confirm, show] = useState(false);
+  return (
+    <section className="removeAccount">
+      <h2>Delete account</h2>
+      <p>
+        Deletion permanently removes your login, profile and complimentary access. Local projects and
+        downloads stay on this device. Stripe may retain billing records.
+      </p>
+      {p.manage ? (
+        <button type="button" onClick={() => p.go("billing")}>
+          Review subscription before deleting
+        </button>
+      ) : !confirm ? (
+        <button type="button" className="cf-danger" onClick={() => show(true)}>
+          Delete account
+        </button>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const f = e.currentTarget;
+            const data = new FormData(f);
+            if (data.get("confirm") === "DELETE") {
+              p.remove(String(data.get("password")));
+              f.reset();
+            }
+          }}
+        >
+          <p>
+            This cannot be undone. Unfinished checkouts will close. A paid plan must end first. For earlier
+            closure,{" "}
+            <a className="helpLink" href="/support" target="_blank" rel="noreferrer">
+              contact support
+            </a>
+            .
+          </p>
+          <label>
+            Current password
+            <input name="password" type="password" autoComplete="current-password" required />
+          </label>
+          <label>
+            Type DELETE to confirm
+            <input name="confirm" pattern="DELETE" autoComplete="off" required />
+          </label>
+          <div className="row wrap">
+            <button type="button" onClick={() => show(false)}>
+              Keep account
+            </button>
+            <button type="submit" className="cf-danger">
+              Permanently delete account
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
   );
 }
 export function Settings(p: Props) {
@@ -376,8 +437,12 @@ export function Settings(p: Props) {
                   </form>
                 </section>
                 <small>Projects stay in this browser when you log out.</small>
+                <RemoveAccount {...p} />
               </>
             )}
+            <a className="helpLink" href="/support" target="_blank" rel="noreferrer">
+              Support and account help
+            </a>
           </div>
         </fieldset>
       </div>

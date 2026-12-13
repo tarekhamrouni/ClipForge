@@ -11,6 +11,7 @@ import { project, state, type Style, type Project, set } from "./model";
 import { archive, unpack, demo, list, removeProject, restore, save } from "./storage";
 import { download, release, uid } from "./media";
 import Home from "./Home";
+import { Info, isInfo } from "./Info";
 const Editor = lazy(() => import("./Editor"));
 function App() {
   const [page, go] = useState("home"),
@@ -103,7 +104,9 @@ function App() {
               </button>
             </div>
           </div>
-          <p>Stored in this browser only. Clearing site data removes your projects.</p>
+          <p>
+            Projects stay in this browser. Use Back up project before clearing site data or changing devices.
+          </p>
           {!all.length && <p>No projects yet. Create one to start editing.</p>}
           <div className="projects">
             {all.map((p) => (
@@ -172,4 +175,4 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(isInfo ? <Info /> : <App />);

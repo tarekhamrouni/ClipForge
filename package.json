@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Local-first video editor with on-device Whisper captions",
   "scripts": {
-    "test": "vitest run tests/core.test.ts tests/grants.test.ts tests/membership.test.ts",
+    "test": "vitest run tests/core.test.ts tests/grants.test.ts tests/membership.test.ts tests/account.test.ts",
     "dev": "vite",
     "build": "tsc && vite build",
     "lint": "biome lint src tests api",

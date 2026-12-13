@@ -38,6 +38,7 @@ In the ClipForge project, add these environment variables to the intended deploy
 | Name | Value |
 | --- | --- |
 | STRIPE_SECRET_KEY | Stripe server secret from the same mode as the price |
+| SUPABASE_SECRET_KEY | Supabase server secret for account deletion only. Set it in Vercel Production, never in the browser or a public variable. Redeploy after saving. |
 | STRIPE_PRICE_ID | Optional in Production. Defaults to price_1UlzHAGkx2jIQTNxWiWsqG7F. Set a test price for Preview. |
 | STRIPE_PRODUCT_ID | Optional product check. The default live price is checked against prod_VnY51VDNv6n7CX. |
 | STRIPE_PORTAL_CONFIGURATION_ID | Optional override. Production uses bpc_1UlydoGkx2jIQTNxu7bfPmWB with live keys. Test environments use the Stripe default unless overridden. |
@@ -56,6 +57,12 @@ Open `/?settings=account` to update the display name or password and `/?settings
 3. On return, confirm the account shows Premium. Generate captions, export another clip and confirm that it has no watermark.
 4. Use Manage subscription to cancel. A subscription scheduled to end stays active through the paid period. Once inactive, the next membership check should restore the free plan. Test password recovery and sign-out.
 5. For launch, set STRIPE_SECRET_KEY on Production using a live Stripe server key, enable the live customer portal and redeploy.
+
+## Account closure and recovery
+
+The production-only account endpoint checks a fresh password sign-in, closes matching open Stripe checkouts and blocks removal until all subscriptions have ended. It deletes the authenticated Supabase user. The grants foreign key removes linked grants. Local projects remain in browser storage and Stripe billing records remain separate. For support requests verify ownership and billing status before acting. Never request a password or a recovery link.
+
+Configure custom SMTP or a Send Email Hook. Check the production origin and redirect allowlist. Request a reset from /support using a dedicated account outside the Supabase team. Confirm delivery, set a new password and verify login with it. For deletion acceptance testing use a disposable account without a paid plan and verify the account is removed. Do not delete customer accounts for testing.
 
 ## How membership works
 
