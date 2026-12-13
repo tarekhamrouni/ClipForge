@@ -116,6 +116,33 @@ test("Cloudflare returns to its own hostname and ignores live credentials on pre
   );
   expect(stripe.portal).toHaveBeenCalledTimes(1);
 });
+test("Cloudflare checkout uses the USD monthly plan and returns to Pages on success and cancellation", async () => {
+  services(null, false);
+  const origin = "https://clipforge-2s0.pages.dev";
+  const request = new Request(origin + "/api/billing?action=checkout", {
+    method: "POST",
+    headers: { Authorization: "Bearer fixture" },
+  });
+  stripe.retrieve.mockResolvedValue({
+    active: true,
+    product: "prod_VnY51VDNv6n7CX",
+    currency: "usd",
+    unit_amount: 1000,
+    recurring: { interval: "month", interval_count: 1, usage_type: "licensed" },
+  });
+  stripe.create.mockResolvedValue({ url: "https://checkout.example/" });
+  const env = { APP_ENV: "production", STRIPE_SECRET_KEY: "sk_live_fixture" };
+  const response = await onRequest({ request, env });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ url: "https://checkout.example/" });
+  expect(stripe.create.mock.calls[0][0]).toMatchObject({
+    mode: "subscription",
+    line_items: [{ price: "price_1UlzHAGkx2jIQTNxWiWsqG7F", quantity: 1 }],
+    subscription_data: { metadata: { clipforge_uid: "owner" } },
+    success_url: origin + "/?billing=success",
+    cancel_url: origin + "/?billing=cancel",
+  });
+});
 test("production checkout uses the configured ClipForge product and Vercel domain", async () => {
   services(null, false);
   vi.stubEnv("VERCEL_ENV", "production");
