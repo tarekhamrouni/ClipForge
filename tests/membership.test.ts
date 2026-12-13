@@ -6,6 +6,8 @@ const stripe = vi.hoisted(() => ({
   list: vi.fn(),
   retrieve: vi.fn(),
   create: vi.fn(),
+  pending: vi.fn(),
+  expire: vi.fn(),
   portal: vi.fn(),
   invoices: vi.fn(),
 }));
@@ -16,7 +18,7 @@ vi.mock("stripe", () => ({
     subscriptions = { list: stripe.list };
     invoices = { list: stripe.invoices };
     prices = { retrieve: stripe.retrieve };
-    checkout = { sessions: { list: async () => ({ data: [] }), create: stripe.create } };
+    checkout = { sessions: { list: stripe.pending, expire: stripe.expire, create: stripe.create } };
   },
 }));
 afterEach(() => {
@@ -25,6 +27,7 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 function services(grant: null | { premium: boolean; expires_at: string | null }, paid: boolean) {
+  stripe.pending.mockResolvedValue({ data: [] });
   vi.stubEnv("APP_URL", "https://example.test");
   vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_fixture");
   vi.stubEnv("STRIPE_PRICE_ID", "monthly");
@@ -119,6 +122,15 @@ test("Cloudflare returns to its own hostname and ignores live credentials on pre
 test("Cloudflare checkout uses the USD monthly plan and returns to Pages on success and cancellation", async () => {
   services(null, false);
   const origin = "https://clipforge-2s0.pages.dev";
+  const metadata = { clipforge_uid: "owner", price: "price_1UlzHAGkx2jIQTNxWiWsqG7F" };
+  const old = {
+    id: "old",
+    url: "https://checkout.example/old",
+    success_url: "https://clip-forge-self.vercel.app/?billing=success",
+    cancel_url: "https://clip-forge-self.vercel.app/?billing=cancel",
+    metadata,
+  };
+  stripe.pending.mockResolvedValueOnce({ data: [old] });
   const request = new Request(origin + "/api/billing?action=checkout", {
     method: "POST",
     headers: { Authorization: "Bearer fixture" },
@@ -135,6 +147,13 @@ test("Cloudflare checkout uses the USD monthly plan and returns to Pages on succ
   const response = await onRequest({ request, env });
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ url: "https://checkout.example/" });
+  expect(stripe.expire).toHaveBeenCalledWith("old");
+  stripe.pending.mockResolvedValueOnce({
+    data: [{ ...stripe.create.mock.calls[0][0], id: "current", url: "https://checkout.example/current" }],
+  });
+  expect(await (await onRequest({ request, env })).json()).toEqual({ url: "https://checkout.example/current" });
+  expect(stripe.expire).toHaveBeenCalledTimes(1);
+  expect(stripe.create).toHaveBeenCalledTimes(1);
   expect(stripe.create.mock.calls[0][0]).toMatchObject({
     mode: "subscription",
     line_items: [{ price: "price_1UlzHAGkx2jIQTNxWiWsqG7F", quantity: 1 }],

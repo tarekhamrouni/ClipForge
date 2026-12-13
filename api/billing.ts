@@ -221,9 +221,18 @@ export async function handleBilling(req: ApiRequest, res: ApiResponse, settings:
     )
       return reply(503, { error: "The $10 monthly plan is unavailable. Please try later." });
     const pending = await stripe.checkout.sessions.list({ customer: customerId, status: "open", limit: 20 });
-    const existing = pending.data.find(
+    const matching = pending.data.filter(
       (s) => s.metadata?.clipforge_uid === uid && s.metadata.price === price,
     );
+    const success_url = origin + "/?billing=success";
+    const cancel_url = origin + "/?billing=cancel";
+    // A session opened before migration still points at the old deployment.
+    // Retire it before offering a second payable subscription link.
+    for (const s of matching) {
+      if (s.success_url !== success_url || s.cancel_url !== cancel_url)
+        await stripe.checkout.sessions.expire(s.id);
+    }
+    const existing = matching.find((s) => s.success_url === success_url && s.cancel_url === cancel_url);
     if (existing?.url) return reply(200, { url: existing.url });
     const session = await stripe.checkout.sessions.create(
       {
@@ -233,10 +242,10 @@ export async function handleBilling(req: ApiRequest, res: ApiResponse, settings:
         line_items: [{ price, quantity: 1 }],
         metadata: { clipforge_uid: uid, price },
         subscription_data: { metadata: { clipforge_uid: uid } },
-        success_url: origin + "/?billing=success",
-        cancel_url: origin + "/?billing=cancel",
+        success_url,
+        cancel_url,
       },
-      { idempotencyKey: "clipforge-" + uid + "-" + price + "-" + Math.floor(Date.now() / 60000) },
+      { idempotencyKey: "clipforge-" + uid + "-" + price + "-" + origin + "-" + Math.floor(Date.now() / 60000) },
     );
     return reply(200, { url: session.url });
   } catch (error) {
