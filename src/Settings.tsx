@@ -314,7 +314,7 @@ export function Settings(p: Props) {
     >
       <div className="cf-shell">
         <div className="row spread cf-top">
-          <Logo />
+          <Logo disabled={p.busy} />
           <button type="button" className="quiet" disabled={p.busy} onClick={() => p.go(null)}>
             <ArrowLeft size={16} />
             Back to ClipForge

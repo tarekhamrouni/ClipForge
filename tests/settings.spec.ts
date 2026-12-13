@@ -99,4 +99,12 @@ test("account settings and billing on desktop and mobile", async ({ page }, info
   await expect(page.getByRole("button", { name: "Cancel plan" })).toHaveCount(0);
   await click("Back to ClipForge");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const tab of ["Account", "Billing"]) {
+    await page.locator(".home .accountButton").click();
+    await page.getByRole("dialog").getByRole("button", { name: tab, exact: true }).click();
+    await page.getByRole("dialog").getByRole("link", { name: "ClipForge home" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page).toHaveURL("/");
+  }
 });

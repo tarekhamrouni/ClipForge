@@ -195,7 +195,7 @@ export default function Home({
   const [s, choose] = useState(presets[0]),
     [menu, expand] = useState(false);
   return (
-    <div className="home" id="top">
+    <div className="home">
       <header>
         <nav className="row spread">
           <Logo />
@@ -370,9 +370,7 @@ export default function Home({
         </section>
       </main>
       <footer className="block">
-        <a href="#top" aria-label="ClipForge – back to top">
-          <Logo />
-        </a>
+        <Logo />
         <PolicyLinks />
       </footer>
     </div>

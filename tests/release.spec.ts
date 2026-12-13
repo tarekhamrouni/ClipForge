@@ -1,4 +1,32 @@
 import { test, expect } from "@playwright/test";
+test("logo returns home from the footer, editor, projects and information pages", async ({ page }) => {
+  const logo = page.getByRole("link", { name: "ClipForge home", exact: true });
+  const home = async () => {
+    await expect(page).toHaveURL("/");
+    await expect(page.getByText("Try sample project")).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  };
+  await page.goto("/#FAQ");
+  await logo.last().click();
+  await home();
+  await logo.first().press("Enter");
+  await home();
+  await page.getByText("Try sample project").click();
+  await page.getByLabel("Project name").fill("Logo navigation test");
+  await logo.click();
+  await home();
+  await page.reload();
+  await home();
+  await page.getByRole("button", { name: "My projects" }).click();
+  await expect(page.getByText("Logo navigation test")).toBeVisible();
+  await logo.click();
+  await home();
+  for (const path of ["support", "privacy", "terms", "refunds"]) {
+    await page.goto("/" + path);
+    await logo.click();
+    await home();
+  }
+});
 test("home keeps service details in Privacy and footer links usable on phones and desktops", async ({ page }, info) => {
   await page.goto("/");
   const footer = page.getByRole("contentinfo");

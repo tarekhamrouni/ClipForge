@@ -5,8 +5,8 @@ import "@fontsource-variable/inter";
 import "@fontsource/anton/latin-400.css";
 import "./style.css";
 import "./billing.css";
-import { AccountDialog, AccountButton, UpgradeButton } from "./account";
-import { Icon, Logo } from "./ui";
+import { AccountDialog, AccountButton, UpgradeButton, showAccount } from "./account";
+import { HomeNavigation, Icon, Logo } from "./ui";
 import { project, state, type Style, type Project, set } from "./model";
 import { archive, unpack, demo, list, removeProject, restore, save } from "./storage";
 import { download, release, uid } from "./media";
@@ -50,6 +50,21 @@ function App() {
     go("projects");
     void run(async () => projects(await list()));
   }
+  function home() {
+    if (busy) return;
+    void run(async () => {
+      if (page === "editor") {
+        set({ playing: false });
+        await save(state().p);
+        release();
+      }
+      sessionStorage.removeItem("current");
+      showAccount(null);
+      history.replaceState(null, "", "/");
+      go("home");
+      window.scrollTo({ top: 0, behavior: "instant" });
+    });
+  }
   useEffect(() => {
     const id = sessionStorage.getItem("current");
     if (id)
@@ -61,7 +76,7 @@ function App() {
         .catch((e) => fail(String(e)));
   }, [open]);
   return (
-    <>
+    <HomeNavigation.Provider value={home}>
       {page === "editor" ? (
         <Suspense fallback={<div className="toast">Loading editor…</div>}>
           <Editor leave={dashboard} />
@@ -172,7 +187,7 @@ function App() {
           {error} ×
         </button>
       )}
-    </>
+    </HomeNavigation.Provider>
   );
 }
 createRoot(document.getElementById("root")!).render(isInfo ? <Info /> : <App />);

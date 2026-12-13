@@ -297,9 +297,7 @@ export function Info() {
   return (
     <main className="infoPage">
       <header className="row spread">
-        <a href="/">
-          <Logo />
-        </a>
+        <Logo />
         <a href="/" className="button quiet">
           <ArrowLeft size={15} />
           Back to ClipForge

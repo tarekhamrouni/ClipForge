@@ -1,16 +1,29 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useRef } from "react";
 import { X, type LucideIcon } from "lucide-react";
 import { drawWords, presets, sampleWords } from "./captions";
 import type { Style } from "./model";
-export function Logo() {
+export const HomeNavigation = createContext<(() => void) | null>(null);
+export function Logo({ disabled = false }: { disabled?: boolean }) {
+  const home = useContext(HomeNavigation);
   return (
-    <span className="brand">
-      <svg width="32" height="32" viewBox="0 0 36 36" role="img" aria-label="ClipForge mark">
+    <a
+      className="brand"
+      href="/"
+      aria-label="ClipForge home"
+      aria-disabled={disabled || undefined}
+      onClick={(event) => {
+        if (disabled) return event.preventDefault();
+        if (!home || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        home();
+      }}
+    >
+      <svg width="32" height="32" viewBox="0 0 36 36" aria-hidden="true">
         <path fill="#9d79ff" d="M3 8Q3 1 10 5L20 11L13 16L3 11Z" />
         <path fill="#8051ff" d="M3 14L12 19L22 12L31 17Q35 19 30 22L10 34Q3 37 3 30L3 25L12 20L3 19Z" />
       </svg>
       ClipForge
-    </span>
+    </a>
   );
 }
 export function Icon({
