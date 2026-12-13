@@ -31,8 +31,20 @@ export function useLayout() {
       /* Preferences are optional. */
     }
   }, [layout]);
-  const max = Math.min(560, Math.floor((Math.max(1080, screen[0]) - 480) / 2));
-  const limits = { left: [215, max], right: [215, max], timeline: [126, Math.max(640, screen[1]) - 315] };
+  const [width, height] = screen;
+  const compact = width < 1000;
+  const stacked = width < 640;
+  const header = compact ? 48 : 58;
+  const available = height - header - (stacked ? 54 : 0) - 12;
+  const max = compact
+    ? Math.max(236, Math.min(420, width - 380))
+    : Math.min(560, Math.floor((width - 460) / 2));
+  const minimum = Math.max(78, Math.min(140, Math.floor(available * 0.39)));
+  const limits = {
+    left: [236, max],
+    right: [236, max],
+    timeline: [minimum, Math.max(minimum, available - Math.min(248, Math.ceil(available * 0.5)))],
+  };
   const n = (key: Pane) => clamp(layout[key], limits[key][0], limits[key][1]);
   function divider(key: Pane) {
     return (
@@ -47,7 +59,11 @@ export function useLayout() {
   }
   return {
     divider,
-    rows: "58px minmax(0,1fr) 9px " + n("timeline") + "px",
+    compact,
+    stacked,
+    rows: header + "px " + (stacked ? "54px " : "") + "minmax(0,1fr) 12px " + n("timeline") + "px",
+    narrowColumns: (pane: "left" | "right" | null) =>
+      "76px " + (pane ? n("left") + "px 8px " : "") + "minmax(0,1fr)",
     columns: "78px " + n("left") + "px 8px minmax(0,1fr) 8px " + n("right") + "px",
   };
 }

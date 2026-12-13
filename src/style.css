@@ -686,8 +686,7 @@ footer.block {
 
 .editor {
   height: 100dvh;
-  min-height: 640px;
-  min-width: 1080px;
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   grid-template-rows: 58px 1fr clamp(210px, 29vh, 350px);
   background: #0d0d12;
@@ -712,14 +711,17 @@ footer.block {
 .editor .brand svg {
   width: 26px;
 }
-.editor header > input {
+.editorOptions:not([hidden]), .timelineSlot:not([hidden]) {
+  display: contents;
+}
+.editorOptions > input {
   font-weight: 550;
   font-size: 14px;
   background: none;
   border-color: transparent;
   width: 200px;
 }
-.editor header > input:hover {
+.editorOptions > input:hover {
   border-color: var(--line);
 }
 .editor header small {
@@ -982,6 +984,7 @@ input::-webkit-inner-spin-button {
   padding: 5px;
 }
 .timeline {
+  min-width: 0;
   border-top: 1px solid var(--line);
   display: flex;
   flex-direction: column;
@@ -1003,6 +1006,7 @@ input::-webkit-inner-spin-button {
   min-height: 0;
 }
 .ruler {
+  touch-action: none;
   position: sticky;
   top: 0;
   z-index: 3;
@@ -1181,4 +1185,126 @@ dialog::backdrop {
     scroll-behavior: auto !important;
     transition: none !important;
   }
+}
+
+/* Keep scrolling inside the panel or track list that needs it. */
+.editor main, .editor nav, .editor aside, .timeline .scroll {
+  min-width: 0;
+  min-height: 0;
+}
+.editor header {
+  position: relative;
+  z-index: 8;
+}
+.editor.compact header {
+  padding: 0 8px;
+  gap: 4px;
+}
+.compact .brand {
+  margin: 0;
+  font-size: 16px;
+}
+.compact .editorOptions:not([hidden]) {
+  position: absolute;
+  top: 100%;
+  left: 8px;
+  padding: 14px;
+  width: min(320px, 96vw);
+  max-height: calc(100dvh - 60px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  background: #1b1b25;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px #0007;
+  overflow: auto;
+}
+.compact .editorOptions > input {
+  flex: 1 1 65%;
+  border-color: var(--line);
+}
+.compact .editorOptions .grow { display: none; }
+.compact .editorOptions small { display: block; }
+.compact .editorOptions .field { width: 100%; }
+button.menuShade {
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  background: #0006;
+  border: none;
+  border-radius: 0;
+}
+.compact:not(.stacked) main > aside { grid-column: 2; grid-row: 1; }
+.compact:not(.stacked) main > .divider { grid-column: 3; grid-row: 1; }
+.compact:not(.stacked) main > .preview { grid-column: -2; grid-row: 1; }
+.compact:not(.stacked) main > nav { grid-column: 1; grid-row: 1; }
+.compact .stage { margin: 6px; }
+.editor.stacked main { display: contents; }
+.stacked main > nav {
+  flex-direction: row;
+  grid-row: 2;
+  padding: 2px 4px;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--line);
+  overscroll-behavior-x: contain;
+}
+.stacked nav button {
+  flex: 0 0 auto;
+  scroll-margin-left: 68px;
+  min-width: 60px;
+  padding: 3px 6px;
+}
+.stacked nav button:first-child {
+  position: sticky;
+  left: 0;
+  background: #191921;
+  z-index: 1;
+  box-shadow: 5px 0 8px #1115;
+}
+.stacked nav button:first-child.on { background: #302748; }
+@media (pointer: fine) {
+  .stacked main > nav { scrollbar-width: thin; }
+}
+.stacked .preview { grid-row: 3; }
+.stacked .resize-timeline { grid-row: 4; }
+.stacked .timeline, .stacked main > aside { grid-row: 5; }
+.stacked main > aside { padding: 0 14px 28px; }
+.stacked header .primary { padding: 8px 10px; }
+.editor .controls { white-space: nowrap; padding: 4px 6px; gap: 2px; }
+.editor .controls .icon { padding: 5px; }
+.editor .controls small { font-size: 10px; }
+.editor .bar { padding: 3px 6px; gap: 3px; }
+.editor .bar input { min-width: 32px; }
+.editor .bar .icon { padding: 5px; }
+.editor .fitTracks { padding: 5px 8px; font-size: 12px; }
+@media (max-width: 540px) {
+  .editor .bar small { display: none; }
+  .editor .bar input { width: clamp(32px, 100vw - 338px, 110px); }
+  .editor .bar { gap: 1px; }
+  .editor .bar .icon { padding: 4px; }
+  .editor .bar .grow { min-width: 0; }
+}
+@media (max-width: 375px) {
+  .stacked header .primary svg { display: none; }
+  .stacked header .brand { font-size: 0; gap: 0; }
+  .editor .controls { padding-inline: 1px; gap: 0; }
+  .editor .controls .icon { padding: 4px; }
+}
+@media (max-height: 500px) {
+  .editor .stage { margin-block: 2px; }
+  .editor .empty h2, .editor .empty p { display: none; }
+  .editor .controls { padding-block: 1px; }
+  .editor .bar { padding-block: 1px; }
+  .editor .ruler { height: 22px; }
+}
+@media (max-height: 390px) {
+  .editor .bar .icon { padding-block: 2px; }
+  .editor .stage { margin-block: 0; }
+  .editor .empty .primary { padding-block: 5px; }
+}
+@media (max-width: 440px) {
+  dialog:not(.cf-settings) { padding: 14px; }
+  dialog .field input:not([type=range]) { max-width: 60%; }
 }

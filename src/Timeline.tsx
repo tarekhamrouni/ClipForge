@@ -184,16 +184,32 @@ export function Timeline({ drop }: { drop: (id: string, lane: number, t: number)
     selected = useEditor((s) => s.selected),
     t = useEditor((s) => s.t),
     edit = state().edit;
-  const [px, zoom] = useState(0.085),
+  const [manualZoom, zoom] = useState<number | "fit" | null>(null),
+    [viewport, measure] = useState(0),
     [snap, magnet] = useState(true);
   const scroll = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = scroll.current!;
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth) measure(el.clientWidth);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const total = duration(p);
+  const space = Math.max(1, viewport - 122);
+  const fit = viewport && total ? Math.max(1, space - 18) / total : 0.085;
+  const px = manualZoom === "fit" ? Math.min(0.35, fit) : (manualZoom ?? Math.min(0.085, fit));
+  const minZoom = Math.min(0.003, fit);
   useEffect(() => {
     const el = scroll.current;
     if (el && state().playing && (t * px > el.scrollLeft + el.clientWidth - 140 || t * px < el.scrollLeft))
       el.scrollLeft = t * px - 50;
   }, [t, px]);
-  const width = Math.max(700, (duration(p) + 3500) * px),
-    step = px > 0.06 ? 1000 : px > 0.015 ? 5000 : 30000;
+  const width = Math.max(space, Math.floor(total * px + 18)),
+    step =
+      [1000, 2000, 5000, 10000, 30000, 60000, 120000, 300000, 600000].find((ms) => ms * px >= 54) ??
+      Math.ceil(54 / px / 60000) * 60000;
   return (
     <section className="timeline">
       <div className="row bar">
@@ -230,19 +246,38 @@ export function Timeline({ drop }: { drop: (id: string, lane: number, t: number)
         <Icon icon={Magnet} label="Snap edges" action={() => magnet(!snap)} on={snap} />
         <span className="grow" />
         <small>30 fps</small>
-        <Icon icon={Minus} label="Zoom timeline out" action={() => zoom(Math.max(0.003, px / 1.5))} />
+        <button
+          type="button"
+          className="fitTracks"
+          aria-label="Fit timeline"
+          title="Fit timeline"
+          onClick={() => {
+            zoom("fit");
+            if (scroll.current) scroll.current.scrollLeft = 0;
+          }}
+        >
+          Fit
+        </button>
+        <Icon icon={Minus} label="Zoom timeline out" action={() => zoom(Math.max(minZoom, px / 1.5))} />
         <input
           aria-label="Timeline zoom"
           type="range"
-          min=".003"
+          min={minZoom}
           max=".35"
-          step=".001"
+          step="any"
           value={px}
           onChange={(e) => zoom(+e.target.value)}
         />
         <Icon icon={Plus} label="Zoom timeline in" action={() => zoom(Math.min(0.35, px * 1.5))} />
       </div>
-      <div className="scroll" ref={scroll}>
+      <div
+        className="scroll"
+        ref={scroll}
+        onPointerDownCapture={(e) => {
+          // Keep time under the pointer stable when trimming changes the project duration.
+          if ((e.target as HTMLElement).closest(".strip")) zoom(px);
+        }}
+      >
         <div style={{ width: width + 122, minWidth: "100%", position: "relative" }}>
           <div
             className="ruler"

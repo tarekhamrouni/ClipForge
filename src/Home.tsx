@@ -263,9 +263,6 @@ export default function Home({
               Try sample project
             </button>
           </div>
-          <small className="editorSizeNote">
-            For the full editor, use desktop Chrome with a window at least 1080 × 640.
-          </small>
           <Demo s={s} choose={choose} open={() => sample(s)} />
         </section>
         <section className="block" id="Features">

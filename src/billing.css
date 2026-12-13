@@ -124,7 +124,7 @@
 .editor header {
   gap: 7px;
 }
-.editor header > input {
+.editorOptions > input {
   width: clamp(110px, 13vw, 200px);
 }
 @media (max-width: 1120px) {

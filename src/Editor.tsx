@@ -18,6 +18,9 @@ import {
   Trash2,
   ArrowLeft,
   Plus,
+  Ellipsis,
+  Settings2,
+  ListVideo,
 } from "lucide-react";
 import { Logo, Icon, Num, Gallery, Color, Pick } from "./ui";
 import { type Clip, clip, duration, end, patchClip, state, useEditor, set, seek } from "./model";
@@ -44,7 +47,10 @@ const tools = {
 };
 const ratios = ["9:16", "16:9", "1:1", "4:5", "Original", "Custom"];
 export default function Editor({ leave }: { leave: () => void }) {
-  const { divider, rows, columns } = useLayout();
+  const { divider, rows, columns, narrowColumns, compact, stacked } = useLayout();
+  const [pane, openPane] = useState<"left" | "right" | null>(null);
+  const [menu, openMenu] = useState(false);
+  useEffect(() => openMenu(false), [compact]);
   const p = useEditor((s) => s.p),
     id = useEditor((s) => s.selected),
     undo = useEditor((s) => s.past.length),
@@ -147,6 +153,8 @@ export default function Editor({ leave }: { leave: () => void }) {
     if (v === "Custom") {
       edit({ ratio: v });
       show("Background");
+      openPane("left");
+      openMenu(false);
       return;
     }
     if (v === "Original") {
@@ -314,7 +322,7 @@ export default function Editor({ leave }: { leave: () => void }) {
     <div
       role="application"
       aria-label="ClipForge editor"
-      className="editor"
+      className={"editor" + (compact ? " compact" : "") + (stacked ? " stacked" : "")}
       style={{ gridTemplateRows: rows }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
@@ -349,21 +357,26 @@ export default function Editor({ leave }: { leave: () => void }) {
           }}
         />
         <Logo />
-        <input
-          aria-label="Project name"
-          value={p.name}
-          onChange={(e) => edit({ name: e.target.value }, "name")}
-        />
+        {compact && <Icon icon={Ellipsis} label="Project options" on={menu} action={() => openMenu(!menu)} />}
+        <div className="editorOptions" hidden={compact && !menu}>
+          <input
+            aria-label="Project name"
+            value={p.name}
+            onChange={(e) => edit({ name: e.target.value }, "name")}
+          />
+          <Icon icon={Save} label="Save project" action={() => void persist()} />
+          <small>{status}</small>
+          <span className="grow" />
+          <UpgradeButton />
+          <AccountButton />
+          <Pick label="Ratio" items={ratios} value={p.ratio} change={ratio} />
+        </div>
+        {compact && <span className="grow" />}
         <Icon icon={Undo2} label="Undo" action={state().undo} disabled={!undo} />
         <Icon icon={Redo2} label="Redo" action={state().redo} disabled={!redo} />
-        <Icon icon={Save} label="Save project" action={() => void persist()} />
-        <small>{status}</small>
-        <span className="grow" />
-        <UpgradeButton />
-        <AccountButton />
-        <Pick label="Ratio" items={ratios} value={p.ratio} change={ratio} />
         <button
           type="button"
+          aria-label="Export video"
           className="primary"
           disabled={!duration(p)}
           onClick={() => {
@@ -372,31 +385,70 @@ export default function Editor({ leave }: { leave: () => void }) {
           }}
         >
           <Download size={15} />
-          Export video
+          <span>{stacked ? "Export" : "Export video"}</span>
         </button>
       </header>
-      <main style={{ gridTemplateColumns: columns }}>
-        <nav>
+      {menu && compact && (
+        <button
+          type="button"
+          className="menuShade"
+          aria-label="Close project options"
+          onClick={() => openMenu(false)}
+        />
+      )}
+      <main style={{ gridTemplateColumns: compact ? narrowColumns(pane) : columns }}>
+        <nav
+          aria-label="Editing tools"
+          onWheel={(event) => {
+            if (stacked && !event.deltaX && !event.ctrlKey) event.currentTarget.scrollLeft += event.deltaY;
+          }}
+        >
+          {stacked && (
+            <button type="button" className={!pane ? "on" : ""} onClick={() => openPane(null)}>
+              <ListVideo size={19} />
+              Timeline
+            </button>
+          )}
+          {compact && (
+            <button
+              type="button"
+              className={pane === "right" ? "on" : ""}
+              onClick={() => openPane(pane === "right" ? null : "right")}
+            >
+              <Settings2 size={19} />
+              Properties
+            </button>
+          )}
           {Object.entries(tools).map(([v, I]) => (
-            <button type="button" key={v} className={tool === v ? "on" : ""} onClick={() => show(v)}>
+            <button
+              type="button"
+              key={v}
+              className={tool === v && (!compact || pane === "left") ? "on" : ""}
+              onClick={() => {
+                openPane(tool === v && pane === "left" ? null : "left");
+                show(v);
+              }}
+            >
               <I size={19} />
               {v}
             </button>
           ))}
         </nav>
-        <aside>
+        <aside hidden={compact && pane !== "left"}>
           <h3>{tool}</h3>
           {panel()}
         </aside>
-        {divider("left")}
+        {(!compact || (pane && !stacked)) && divider("left")}
         <Preview c={c} captions={captions} busy={exporting} importFiles={() => input.current?.click()} />
-        {divider("right")}
-        <aside>
+        {!compact && divider("right")}
+        <aside hidden={compact && pane !== "right"}>
           <Properties c={c} captions={captions} />
         </aside>
       </main>
       {divider("timeline")}
-      <Timeline drop={insert} />
+      <div className="timelineSlot" hidden={stacked && !!pane}>
+        <Timeline drop={insert} />
+      </div>
       {message && (
         <div className="toast" role="status">
           {message}

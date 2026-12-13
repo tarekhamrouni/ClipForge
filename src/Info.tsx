@@ -99,7 +99,7 @@ function Support() {
       <details>
         <summary>Why won’t my video import or export?</summary>
         <p>
-          Use desktop Chrome with a window at least 1080 × 640. Each source must be within 512 MiB and 30
+          Use an up-to-date browser. Each source must be within 512 MiB and 30
           minutes. Try an H.264 MP4 with AAC audio. If export fails, back up your project, close other tabs
           and try a lower resolution or WebM.
         </p>
