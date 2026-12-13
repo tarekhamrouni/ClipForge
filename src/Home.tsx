@@ -1,3 +1,4 @@
+import { ThemeButton } from "./ThemeButton";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -208,6 +209,7 @@ export default function Home({
             <a href="/support">Support</a>
           </div>
           <div className="row">
+            <ThemeButton />
             <AccountButton />
             <button type="button" className="quiet" onClick={projects}>
               <FolderOpen size={16} />

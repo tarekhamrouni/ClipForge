@@ -108,7 +108,7 @@ const Strip = memo(function Strip({ c, px, snap }: { c: Clip; px: number; snap: 
     if (!el || !a?.peaks.length) return;
     const ctx = el.getContext("2d")!;
     el.width = Math.min(8000, Math.ceil(c.len * px));
-    ctx.fillStyle = c.lane >= 4 ? "#52e0ca" : "#ceccff";
+    ctx.fillStyle = c.lane >= 4 ? "#52e0ca" : "#ffe2c2";
     for (let i = 0; i < el.width; i += 2) {
       const n = (c.offset + (c.len * c.speed * i) / el.width) / 20;
       const h = Math.min(18, 1 + 22 * (a.peaks[Math.floor(n)] || 0));
@@ -163,7 +163,7 @@ const Strip = memo(function Strip({ c, px, snap }: { c: Clip; px: number; snap: 
         width: Math.max(3, c.len * px),
         backgroundImage:
           c.lane < 3 && a?.thumb
-            ? "linear-gradient(#1112,#10102599),url(" + (a.strip || a.thumb) + ")"
+            ? "linear-gradient(#1112,#1c100999),url(" + (a.strip || a.thumb) + ")"
             : undefined,
         backgroundSize: a?.strip
           ? "100% 100%, " + Math.max(72, (a.duration * px) / c.speed) + "px 100%"

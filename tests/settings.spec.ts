@@ -77,6 +77,10 @@ test("account settings and billing on desktop and mobile", async ({ page }, info
   await expect(page.getByLabel("Download PDF CF-0001")).toHaveAttribute("href", "https://example.test/pdf");
   await page.screenshot({ path: info.outputPath("billing.png") });
   await page.setViewportSize({ width: 375, height: 812 });
+  const settings = page.getByRole("dialog");
+  await settings.getByRole("button", { name: "Change theme" }).click();
+  await settings.getByRole("button", { name: "Dark", exact: true }).click();
+  await expect(settings).toHaveCSS("color-scheme", "dark");
   await expect(page.getByRole("button", { name: "Cancel plan" })).toBeVisible();
   expect(await page.locator(".cf-settings").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath("mobile.png") });

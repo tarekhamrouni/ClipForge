@@ -1,3 +1,4 @@
+import { ThemeButton } from "./ThemeButton";
 import { useCallback, lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   Captions,
@@ -368,6 +369,7 @@ export default function Editor({ leave }: { leave: () => void }) {
           <small>{status}</small>
           <span className="grow" />
           <UpgradeButton />
+          <ThemeButton />
           <AccountButton />
           <Pick label="Ratio" items={ratios} value={p.ratio} change={ratio} />
         </div>

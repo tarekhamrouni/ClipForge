@@ -1,3 +1,4 @@
+import { ThemeButton } from "./ThemeButton";
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowUpRight, Mail, LifeBuoy, ShieldCheck, FileText, Receipt } from "lucide-react";
 import { Logo } from "./ui";
@@ -99,17 +100,17 @@ function Support() {
       <details>
         <summary>Why won’t my video import or export?</summary>
         <p>
-          Use an up-to-date browser. Each source must be within 512 MiB and 30
-          minutes. Try an H.264 MP4 with AAC audio. If export fails, back up your project, close other tabs
-          and try a lower resolution or WebM.
+          Use an up-to-date browser. Each source must be within 512 MiB and 30 minutes. Try an H.264 MP4 with
+          AAC audio. If export fails, back up your project, close other tabs and try a lower resolution or
+          WebM.
         </p>
       </details>
       <details>
         <summary>How do I fix captions or missing Premium access?</summary>
         <p>
           Sign in with the account you used at checkout, then select Refresh in{" "}
-          <a href="/?settings=billing">Billing</a>. The first time you generate captions, the download can take
-          a few minutes. If the words look wrong, select the spoken language and try again.
+          <a href="/?settings=billing">Billing</a>. The first time you generate captions, the download can
+          take a few minutes. If the words look wrong, select the spoken language and try again.
         </p>
       </details>
       <details>
@@ -298,6 +299,8 @@ export function Info() {
     <main className="infoPage">
       <header className="row spread">
         <Logo />
+        <span className="grow" />
+        <ThemeButton />
         <a href="/" className="button quiet">
           <ArrowLeft size={15} />
           Back to ClipForge

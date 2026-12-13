@@ -1,6 +1,6 @@
 .infoPage {
   min-height: 100dvh;
-  background: radial-gradient(ellipse at 68% 0%, #201733, transparent 48%), #0c0c12;
+  background: radial-gradient(ellipse at 68% 0%, var(--soft), transparent 48%), var(--page);
   padding: 0 28px 80px;
 }
 .infoPage > header,
@@ -31,12 +31,12 @@
   gap: 10px;
   padding: 12px;
   border-radius: 9px;
-  color: #c3bfce;
+  color: var(--secondary);
 }
 .infoLayout nav a:hover,
 .infoLayout nav a[aria-current] {
-  background: #9165ff25;
-  color: #d4beff;
+  background: var(--tint);
+  color: var(--accent);
 }
 .infoPage article {
   max-width: 690px;
@@ -55,29 +55,29 @@
 .infoPage p,
 .infoPage li,
 .infoPage blockquote {
-  color: #c1bfcc;
+  color: var(--secondary);
   font-size: 15px;
   line-height: 1.75;
 }
 .infoPage article a:not(.button),
 .policyNote a,
 .cf-content a.helpLink {
-  color: #ccb8ff;
+  color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 .infoPage blockquote {
   margin: 16px 0;
   padding: 12px 20px;
-  border-left: 3px solid #986dff;
-  background: #ffffff06;
+  border-left: 3px solid var(--accent);
+  background: var(--wash);
 }
 .contactCard {
   margin-top: 24px;
   padding: 24px;
-  border: 1px solid #986dff50;
+  border: 1px solid var(--outline);
   border-radius: 16px;
-  background: linear-gradient(125deg, #2c2145, #181524);
+  background: linear-gradient(125deg, var(--warm), var(--soft));
 }
 .contactCard h2 {
   margin-top: 0;
@@ -86,14 +86,14 @@
   gap: 10px;
 }
 .contactCard select {
-  background: #17141f;
+  background: var(--subtle);
   min-height: 39px;
 }
 .contactCard small {
   display: block;
   margin-top: 16px;
   line-height: 1.6;
-  color: #c3bfce;
+  color: var(--secondary);
 }
 .infoPage details {
   border-bottom: 1px solid var(--line);
@@ -110,10 +110,10 @@
   flex-wrap: wrap;
   gap: 14px 22px;
   font-size: 13px;
-  color: #cec8de;
+  color: var(--secondary);
 }
 .policyLinks a:hover {
-  color: white;
+  color: var(--ink);
   text-decoration: underline;
 }
 .home footer.block {

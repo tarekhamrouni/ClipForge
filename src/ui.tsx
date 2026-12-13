@@ -19,8 +19,8 @@ export function Logo({ disabled = false }: { disabled?: boolean }) {
       }}
     >
       <svg width="32" height="32" viewBox="0 0 36 36" aria-hidden="true">
-        <path fill="#9d79ff" d="M3 8Q3 1 10 5L20 11L13 16L3 11Z" />
-        <path fill="#8051ff" d="M3 14L12 19L22 12L31 17Q35 19 30 22L10 34Q3 37 3 30L3 25L12 20L3 19Z" />
+        <path fill="#ff9a32" d="M3 8Q3 1 10 5L20 11L13 16L3 11Z" />
+        <path fill="#f45a08" d="M3 14L12 19L22 12L31 17Q35 19 30 22L10 34Q3 37 3 30L3 25L12 20L3 19Z" />
       </svg>
       ClipForge
     </a>

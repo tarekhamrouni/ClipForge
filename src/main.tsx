@@ -1,3 +1,4 @@
+import { ThemeButton } from "./ThemeButton";
 import { createRoot } from "react-dom/client";
 import { lazy, useCallback, Suspense, useEffect, useState } from "react";
 import { ArrowLeft, Download, Copy, Trash2, Pencil, Plus } from "lucide-react";
@@ -90,6 +91,7 @@ function App() {
             <Logo />
             <span className="grow" />
             <UpgradeButton />
+            <ThemeButton />
             <AccountButton />
           </header>
           <div className="row spread">
