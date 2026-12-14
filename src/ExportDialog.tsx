@@ -5,15 +5,16 @@ import { type Project, duration } from "./model";
 import { download } from "./media";
 import { size } from "./render";
 import { usePlan, verify, upgrade } from "./account";
-import { settings, encode } from "./export";
+import { settings, encode, freeLimits, exportOptions } from "./export";
 export function ExportDialog({ p, close }: { p: Project; close: () => void }) {
-  const [o, update] = useState(settings),
+  const [options, update] = useState(settings),
     [guide, showGuide] = useState(false),
     [name, rename] = useState(p.name),
     [progress, tick] = useState(-1),
     [error, fail] = useState(""),
     [file, finish] = useState<Blob>();
   const { premium, checking } = usePlan();
+  const o = exportOptions(options, premium);
   const controller = useRef(new AbortController());
   useEffect(() => () => controller.current.abort(), []);
   const running = progress >= 0 && !file;
@@ -44,7 +45,7 @@ export function ExportDialog({ p, close }: { p: Project; close: () => void }) {
             "Premium · No watermark"
           ) : (
             <>
-              Free · CutFlint watermark{" "}
+              Free · Up to 480p at 30 fps · Moving CutFlint watermark{" "}
               <button
                 type="button"
                 className="upgrade"
@@ -74,13 +75,13 @@ export function ExportDialog({ p, close }: { p: Project; close: () => void }) {
           label="Short edge"
           items={Array.from(
             new Set([480, 720, 1080, 1440, 2160, ...(p.ratio === "Custom" ? [Math.min(p.w, p.h)] : [])]),
-          ).sort((a, b) => a - b)}
+          ).filter((n) => premium || n <= freeLimits.resolution).sort((a, b) => a - b)}
           value={o.resolution}
           change={(v) => update({ ...o, resolution: +v })}
         />
         <Pick
           label="Frame rate"
-          items={[24, 25, 30, 60]}
+          items={[24, 25, 30, 60].filter((n) => premium || n <= freeLimits.fps)}
           value={o.fps}
           change={(v) => update({ ...o, fps: +v })}
         />

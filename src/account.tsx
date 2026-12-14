@@ -319,7 +319,7 @@ export function AccountDialog() {
                   {manage ? "Monthly subscription" : <>{monthlyPrice} <small>USD / month</small></>}
                 </strong>
               )}
-              <p>Generate word-by-word AI captions and export videos without the CutFlint watermark.</p>
+              <p>Generate word-by-word AI captions and export up to 4K at 60 fps without a watermark.</p>
               <small>
                 {manual
                   ? manage

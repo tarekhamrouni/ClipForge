@@ -1,6 +1,6 @@
 # Enable accounts and Premium on Cloudflare Pages or Vercel
 
-The free editor needs no account. Free exports contain a CutFlint watermark. Manual captions, subtitle import and all existing timeline tools remain available. Premium unlocks automatic speech transcription and clean exports for **USD 10 per month**.
+The free editor needs no account. Free exports have a moving CutFlint watermark and a maximum short edge of 480 pixels at up to 30 fps. Manual captions, subtitle import and all existing timeline tools remain available. Premium unlocks automatic speech transcription and clean exports for **USD 10 per month**.
 
 ## Stripe Tax for new subscriptions
 

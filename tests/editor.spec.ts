@@ -41,7 +41,9 @@ test("real import trim split captions render download and reopen", async ({ page
   await click("Split");
   await expect(page.locator(".strip")).toHaveCount(2);
   await click("Export video");
-  await page.getByLabel("Short edge").selectOption("480");
+  await expect(page.getByLabel("Short edge")).toHaveValue("480");
+  await expect(page.getByLabel("Short edge").locator("option")).toHaveText(["480"]);
+  await expect(page.getByLabel("Frame rate").locator("option")).toHaveText(["24", "25", "30"]);
   await click("Start export");
   await expect(page.getByText("Download video")).toBeVisible({ timeout: 60000 });
   const download = page.waitForEvent("download");
@@ -53,6 +55,7 @@ test("real import trim split captions render download and reopen", async ({ page
   ).streams;
   const [v, a] = streams;
   expect(v.width).toBe(480);
+  expect(v.r_frame_rate).toBe("30/1");
   expect(v.codec_name).toBe("h264");
   expect(a.codec_name).toBe("aac");
   expect(+v.duration).toBeGreaterThan(3.9);
@@ -67,13 +70,23 @@ test("real import trim split captions render download and reopen", async ({ page
   for (let i = 0; i < frame.length; i += 3)
     if (frame[i] < 145 && frame[i + 1] > 200 && frame[i + 2] < 175) green++;
   expect(green).toBeGreaterThan(100);
-  let logoPixels = 0;
-  for (let y = v.height - 41; y < v.height - 14; y++)
-    for (let x = 360; x < 465; x++) {
-      const i = (y * 480 + x) * 3;
-      if (frame[i] > 210 && frame[i + 1] > 210 && frame[i + 2] > 210) logoPixels++;
-    }
-  expect(logoPixels).toBeGreaterThan(60);
+  // Inspect the orange mark in two decoded MP4 frames along the diagonal path.
+  for (const t of [0.6, 3]) {
+    const pixels = t === 0.6 ? frame : execFileSync(
+      "ffmpeg",
+      ["-v", "error", "-ss", String(t), "-i", output, "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"],
+      { maxBuffer: 3000000 },
+    );
+    const left = Math.round(15 + (480 - 126) * (1 - t / 7));
+    const top = Math.round(15 + (v.height - 58) * (1 - t / 11));
+    let orange = 0;
+    for (let y = top; y < top + 30; y++)
+      for (let x = left - 6; x < left + 32; x++) {
+        const i = (y * 480 + x) * 3;
+        if (pixels[i] > 175 && pixels[i + 1] < 170 && pixels[i + 2] < 95) orange++;
+      }
+    expect(orange).toBeGreaterThan(30);
+  }
   await click("Close");
   await click("Save project");
   await page.waitForTimeout(500);

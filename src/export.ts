@@ -11,15 +11,28 @@ import {
 import { type Project, duration } from "./model";
 import { render, size } from "./render";
 import { schedule } from "./audio";
-export function watermark(canvas: HTMLCanvasElement) {
+export const freeLimits = { resolution: 480, fps: 30 };
+export function exportOptions(options: typeof settings, premium: boolean) {
+  return premium ? options : {
+    ...options,
+    resolution: Math.min(options.resolution, freeLimits.resolution),
+    fps: Math.min(options.fps, freeLimits.fps),
+  };
+}
+
+export function watermark(canvas: HTMLCanvasElement, seconds: number) {
   const ctx = canvas.getContext("2d")!,
     u = Math.min(canvas.width, canvas.height) / 720;
   ctx.save();
-  ctx.translate(canvas.width - 22 * u, canvas.height - 22 * u);
   ctx.scale(u, u);
   ctx.font = '700 23px "Inter Variable", sans-serif';
   const width = ctx.measureText("CutFlint").width + 52;
-  ctx.translate(-width, -43);
+  // Use video time so the path is independent of frame rate and encoding speed.
+  const bounce = (period: number) => Math.abs(1 - ((seconds / period) % 2));
+  ctx.translate(
+    22 + (canvas.width / u - width - 44) * bounce(7),
+    22 + (canvas.height / u - 43 - 44) * bounce(11),
+  );
   ctx.fillStyle = "rgba(9,9,9,.72)";
   ctx.beginPath();
   ctx.roundRect(0, 0, width, 43, 10);
@@ -41,11 +54,12 @@ export function watermark(canvas: HTMLCanvasElement) {
 export const settings = { format: "MP4", resolution: 720, fps: 30, video: 6, audio: 128 };
 export async function encode(
   p: Project,
-  opt: typeof settings,
+  options: typeof settings,
   signal: AbortSignal,
   progress: (n: number) => void,
   premium = false,
 ) {
+  const opt = exportOptions(options, premium);
   const mp4 = opt.format === "MP4",
     codec = mp4 ? "avc" : "vp9",
     sound = mp4 ? "aac" : "opus";
@@ -86,7 +100,7 @@ export async function encode(
         await audio.add(await ctx.startRendering());
       }
       await render(canvas, p, t * 1000, false, true);
-      if (!premium) watermark(canvas);
+      if (!premium) watermark(canvas, t);
       await video.add(t, Math.min(1 / opt.fps, total - t));
       progress((i + 1) / frames);
     }

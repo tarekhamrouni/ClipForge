@@ -161,7 +161,7 @@ import { PolicyLinks } from "./Info";
 const faq: [string, React.ReactNode][] = [
   [
     "Is CutFlint free to use?",
-    <>Yes. Edit and export for free with a CutFlint watermark. Premium costs {monthlyPrice} USD a month and includes automatic captions and watermark-free exports.</>,
+    <>Yes. Edit and export for free up to 480p at 30 fps with a moving CutFlint watermark. Premium costs {monthlyPrice} USD a month and includes automatic captions and watermark-free exports.</>,
   ],
   [
     "Which files can I import?",
@@ -312,8 +312,8 @@ export default function Home({
             <div className="kicker">Pricing</div>
             <h2>Start free.</h2>
             <p>
-              Cut clips, layer music and text, and import subtitles without an account. Free exports include a
-              CutFlint watermark.
+              Cut clips, layer music and text, and import subtitles without an account. Export up to 480p at 30 fps
+              with a moving CutFlint watermark.
             </p>
             <button type="button" onClick={start}>
               Edit for free
@@ -325,7 +325,7 @@ export default function Home({
               {monthlyPrice} <small>USD / month</small>
             </strong>
             <p>
-              Everything in Free, plus automatic AI captions and exports without a watermark. Cancel anytime.
+              Everything in Free, plus automatic AI captions and watermark-free exports up to 4K at 60 fps. Cancel anytime.
             </p>
             <button
               type="button"

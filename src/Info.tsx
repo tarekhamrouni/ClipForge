@@ -219,7 +219,7 @@ function Terms() {
       </p>
       <h2>Free and Premium</h2>
       <p>
-        Free exports include a watermark. Premium adds automatic captions and watermark-free exports. A paid
+        Free exports are limited to 480p and 30 fps and include a moving watermark. Premium adds automatic captions and watermark-free exports. A paid
         subscription for new customers costs US {monthlyPrice} per month and renews automatically until canceled. Check the final currency,
         taxes and total in Stripe before subscribing. Complimentary access does not cancel a separate paid
         subscription.
