@@ -14,9 +14,12 @@ export type ApiResponse = {
 export function pages(handler: (req: ApiRequest, res: ApiResponse, settings: Settings) => Promise<void>) {
   return async ({ request, env }: { request: Request; env: Settings }) => {
     const production = env.APP_ENV === "production";
+    const site = new URL(request.url);
     const settings: Settings = {
       APP_ENV: production ? "production" : "preview",
-      APP_URL: env.APP_URL || new URL(request.url).origin,
+      APP_URL: production && ["cutflint.com", "www.cutflint.com"].includes(site.hostname)
+        ? "https://cutflint.com"
+        : env.APP_URL || site.origin,
       STRIPE_SECRET_KEY: production ? env.STRIPE_SECRET_KEY : undefined,
       STRIPE_PRICE_ID: env.STRIPE_PRICE_ID,
       STRIPE_AUTOMATIC_TAX: env.STRIPE_AUTOMATIC_TAX,

@@ -6,6 +6,12 @@
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff">
   <script>
+    // Keep sessions and browser-local projects on one origin.
+    if (location.hostname === "www.cutflint.com") {
+      const target = new URL(location.href);
+      target.hostname = "cutflint.com";
+      location.replace(target.href);
+    }
     // Apply the saved preference before the first paint.
     (() => {
       const system = matchMedia("(prefers-color-scheme: dark)");

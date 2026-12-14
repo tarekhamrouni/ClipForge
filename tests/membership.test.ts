@@ -120,9 +120,8 @@ test("Cloudflare returns to its own hostname and ignores live credentials on pre
   );
   expect(stripe.portal).toHaveBeenCalledTimes(1);
 });
-test("Cloudflare checkout uses the USD monthly plan and returns to Pages on success and cancellation", async () => {
+test.each(["https://clipforge-2s0.pages.dev", "https://cutflint.com"])("Cloudflare checkout returns to %s on success and cancellation", async (origin) => {
   services(null, false);
-  const origin = "https://clipforge-2s0.pages.dev";
   const metadata = { clipforge_uid: "owner", price: "price_1UmNxqGkx2jIQTNxhqBnDlHJ" };
   const old = {
     id: "old",
@@ -144,7 +143,7 @@ test("Cloudflare checkout uses the USD monthly plan and returns to Pages on succ
     recurring: { interval: "month", interval_count: 1, usage_type: "licensed" },
   });
   stripe.create.mockResolvedValue({ url: "https://checkout.example/" });
-  const env = { APP_ENV: "production", STRIPE_SECRET_KEY: "sk_live_fixture" };
+  const env = { APP_ENV: "production", STRIPE_SECRET_KEY: "sk_live_fixture", APP_URL: "https://clipforge-2s0.pages.dev" };
   const response = await onRequest({ request, env });
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ url: "https://checkout.example/" });
