@@ -1,3 +1,4 @@
+import { MonthlyPrice } from "./MonthlyPrice";
 import { ThemeButton } from "./ThemeButton";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -157,10 +158,10 @@ function Demo({ s, choose, open }: { s: Style; choose: (s: Style) => void; open:
 }
 import { AccountButton, upgrade, usePlan, showAccount } from "./account";
 import { PolicyLinks } from "./Info";
-const faq = [
+const faq: [string, React.ReactNode][] = [
   [
     "Is CutFlint free to use?",
-    "Yes. Edit and export for free with a CutFlint watermark. Premium costs $10 USD a month and includes automatic captions and watermark-free exports.",
+    <>Yes. Edit and export for free with a CutFlint watermark. Premium costs <MonthlyPrice /> USD a month and includes automatic captions and watermark-free exports.</>,
   ],
   [
     "Which files can I import?",
@@ -321,8 +322,9 @@ export default function Home({
           <div className="offer">
             <h3>CutFlint Premium</h3>
             <strong>
-              $10 <small>USD / month</small>
+              <MonthlyPrice /> <small>USD / month</small>
             </strong>
+            <MonthlyPrice note />
             <p>
               Everything in Free, plus automatic AI captions and exports without a watermark. Cancel anytime.
             </p>

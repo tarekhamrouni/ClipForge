@@ -1,3 +1,4 @@
+import { MonthlyPrice } from "./MonthlyPrice";
 import { ThemeButton } from "./ThemeButton";
 import { useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
@@ -27,7 +28,7 @@ type Invoice = {
 };
 type Details = {
   hasCustomer: boolean;
-  subscription: { status: string; ending: boolean; date: number | null; canCancel: boolean } | null;
+  subscription: { monthlyCents?: number; status: string; ending: boolean; date: number | null; canCancel: boolean } | null;
   invoices: Invoice[] | null;
 };
 type Props = {
@@ -159,7 +160,7 @@ function Billing(p: Props) {
             {sub ? (
               <>
                 <h3>
-                  $10 <small>USD / month</small>
+                  ${(sub.monthlyCents ?? 1000) / 100} <small>USD / month</small>
                 </h3>
                 {sub.date && (
                   <p>
@@ -194,7 +195,7 @@ function Billing(p: Props) {
                     className="primary"
                     onClick={() => p.open("checkout")}
                   >
-                    Upgrade for $10/month
+                    Upgrade for <MonthlyPrice />/month
                   </button>
                   <PurchaseTerms />
                 </>

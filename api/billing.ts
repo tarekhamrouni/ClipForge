@@ -4,6 +4,9 @@ import { createClient } from "@supabase/supabase-js";
 import { defaultUrl, defaultKey } from "../src/publicConfig.js";
 import type { ApiRequest, ApiResponse, Settings } from "../server/platform.js";
 
+import { offerEnds, promotion } from "../src/pricing.js";
+const promoPrice = "price_1UmO7vGkx2jIQTNxxLXdRGKb";
+const promoProduct = "prod_Vo08wcYTKAAZuG";
 const livePrice = "price_1UmNxqGkx2jIQTNxhqBnDlHJ";
 const liveProduct = "prod_Vnzx1TkH0mJI4y";
 const previousPrice = "price_1UlzHAGkx2jIQTNxWiWsqG7F";
@@ -29,7 +32,7 @@ export function premiumActive(
         item.price.id === price &&
         matchesProduct(item.price, product) &&
         item.price.currency === "usd" &&
-        item.price.unit_amount === 1000 &&
+        item.price.unit_amount === (price === promoPrice ? 100 : 1000) &&
         item.price.recurring?.interval === "month" &&
         item.price.recurring.interval_count === 1,
     )
@@ -71,8 +74,14 @@ export async function handleBilling(req: ApiRequest, res: ApiResponse, settings:
     (settings.APP_ENV ?? VERCEL_ENV) === "production" || (!settings.APP_ENV && !VERCEL_ENV && live);
   const configuredPrice = STRIPE_PRICE_ID?.trim();
   // Production live checkout always uses CutFlint, including on hosts with stale bindings.
-  const price = production && live ? livePrice : configuredPrice;
-  const product = price === livePrice ? liveProduct : STRIPE_PRODUCT_ID?.trim();
+  const catalog = [
+    { price: livePrice, product: liveProduct },
+    { price: promoPrice, product: promoProduct },
+    { price: previousPrice, product: previousProduct },
+  ];
+  const useLive = production && live;
+  const price = useLive ? (promotion() ? promoPrice : livePrice) : configuredPrice;
+  const product = catalog.find((p) => p.price === price)?.product ?? STRIPE_PRODUCT_ID?.trim();
   const site =
     APP_URL?.trim() ||
     (production ? "https://" + (VERCEL_PROJECT_PRODUCTION_URL || "clip-forge-self.vercel.app") : undefined);
@@ -118,7 +127,7 @@ export async function handleBilling(req: ApiRequest, res: ApiResponse, settings:
     if (!/^(sk|rk)_(live|test)_\S+$/.test(key))
       return unavailable("The Stripe server key format is invalid.");
     if (!price) return unavailable("The subscription price is missing.");
-    if (price === livePrice && !live) return unavailable("The live plan requires a live Stripe server key.");
+    if (catalog.some((p) => p.price === price) && !live) return unavailable("The live plan requires a live Stripe server key.");
     const readOnly = action === "status" || action === "details";
     if (!readOnly && !site) return unavailable("The billing return URL is missing.");
     const origin = readOnly ? "" : new URL(site!).origin;
@@ -142,21 +151,20 @@ export async function handleBilling(req: ApiRequest, res: ApiResponse, settings:
         { idempotencyKey: "clipforge-customer-" + uid },
       );
     const customerId = customer.id;
-    const accepts = (id: string) => id === price || (price === livePrice && id === previousPrice);
+    const plans = useLive ? catalog : [{ price, product }];
+    const accepts = (id: string) => plans.some((p) => p.price === id);
     const subs = (
       await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 100 })
     ).data.filter((s) => s.metadata.clipforge_uid === uid && s.items.data.some((i) => accepts(i.price.id)));
-    const paid = subs.find((s) =>
-      premiumActive(s, uid, price, product) ||
-      (price === livePrice && premiumActive(s, uid, previousPrice, previousProduct)),
-    );
+    const paid = subs.find((s) => plans.some((p) => premiumActive(s, uid, p.price, p.product)));
     const premium = !!paid;
     const current =
       paid ??
       subs.find((s) => !["canceled", "incomplete_expired"].includes(s.status));
     const manage = !!current;
     if (action === "status") return membership(premium, manage);
-    const periodEnd = current?.items.data.find((item) => accepts(item.price.id))?.current_period_end;
+    const item = current?.items.data.find((i) => accepts(i.price.id));
+    const periodEnd = item?.current_period_end;
     const ending = !!(current?.cancel_at_period_end || current?.cancel_at);
     const canCancel = !!current && !ending && ["active", "trialing", "past_due"].includes(current.status);
     if (action === "details") {
@@ -181,6 +189,7 @@ export async function handleBilling(req: ApiRequest, res: ApiResponse, settings:
         hasCustomer: true,
         subscription: current
           ? {
+              monthlyCents: item?.price.unit_amount,
               status: current.pause_collection ? "paused" : current.status,
               ending,
               date: current.cancel_at ?? periodEnd ?? null,
@@ -217,13 +226,13 @@ export async function handleBilling(req: ApiRequest, res: ApiResponse, settings:
     if (
       !plan.active ||
       !matchesProduct(plan, product) ||
-      plan.unit_amount !== 1000 ||
+      plan.unit_amount !== (price === promoPrice ? 100 : 1000) ||
       plan.currency !== "usd" ||
       plan.recurring?.interval !== "month" ||
       plan.recurring.interval_count !== 1 ||
       plan.recurring.usage_type !== "licensed"
     )
-      return reply(503, { error: "The $10 monthly plan is unavailable. Please try later." });
+      return reply(503, { error: "The monthly plan is unavailable. Please try later." });
     const pending = await stripe.checkout.sessions.list({ customer: customerId, status: "open", limit: 20 });
     const matching = pending.data.filter(
       (s) => s.metadata?.clipforge_uid === uid && accepts(s.metadata.price),
@@ -246,6 +255,10 @@ export async function handleBilling(req: ApiRequest, res: ApiResponse, settings:
     const session = await stripe.checkout.sessions.create(
       {
         mode: "subscription",
+        // Stripe requires at least 30 minutes to complete an already opened checkout.
+        ...(price === promoPrice
+          ? { expires_at: Math.max(offerEnds / 1000, Math.floor(Date.now() / 1000) + 1860) }
+          : {}),
         ...(automaticTax
           ? {
               automatic_tax: { enabled: true },

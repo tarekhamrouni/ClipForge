@@ -1,3 +1,4 @@
+import { MonthlyPrice } from "./MonthlyPrice";
 import { useEffect, useRef, useState } from "react";
 import { Plus, Trash2, Scissors, Combine, AudioLines } from "lucide-react";
 import {
@@ -421,7 +422,7 @@ export function Transcript({ c, notify }: { c: Clip; notify: Notify }) {
           Generate Auto Captions
         </button>
       )}
-      {!premium && <small>Premium · $10/month. Manual captions and subtitle import are free.</small>}
+      {!premium && <small>Premium · <MonthlyPrice />/month. Manual captions and subtitle import are free.</small>}
       {!pcm && <p>No decodable speech track.</p>}
       <div className="row wrap">
         <label className="button">

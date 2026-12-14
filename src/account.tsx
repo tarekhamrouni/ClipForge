@@ -1,3 +1,4 @@
+import { MonthlyPrice } from "./MonthlyPrice";
 import { createClient, type Session } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
@@ -315,9 +316,10 @@ export function AccountDialog() {
                 </strong>
               ) : (
                 <strong>
-                  $10 <small>USD / month</small>
+                  {manage ? "Monthly subscription" : <><MonthlyPrice /> <small>USD / month</small></>}
                 </strong>
               )}
+              {!manual && !manage && <MonthlyPrice note />}
               <p>Generate word-by-word AI captions and export videos without the CutFlint watermark.</p>
               <small>
                 {manual
@@ -360,7 +362,7 @@ export function AccountDialog() {
                         ? "Retry billing"
                         : manage
                           ? "Manage subscription"
-                          : "Upgrade for $10/month"}
+                          : <>Upgrade for <MonthlyPrice />/month</>}
                   </button>
                 )}
                 {!manual && !manage && <PurchaseTerms />}
