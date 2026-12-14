@@ -49,7 +49,7 @@ export function ExportDialog({ p, close }: { p: Project; close: () => void }) {
             "Premium · No watermark"
           ) : (
             <>
-              Free · Up to 480p at 30 fps · 4 Mbps · Moving CutFlint watermark{" "}
+              Free · Up to 480p at 30 fps · 10 Mbps · Moving CutFlint watermark{" "}
               <button
                 type="button"
                 className="upgrade"
@@ -131,7 +131,7 @@ export function ExportDialog({ p, close }: { p: Project; close: () => void }) {
             <tbody>
               <tr>
                 <td>2–4 Mbps</td>
-                <td>480p · Free up to 4 Mbps</td>
+                <td>480p · Free up to 10 Mbps</td>
               </tr>
               <tr>
                 <td>10 Mbps</td>
@@ -182,7 +182,7 @@ export function ExportDialog({ p, close }: { p: Project; close: () => void }) {
         </>
       ) : locked ? (
         <>
-          <p role="status">These settings require Premium. Free exports support up to 480p, 30 fps and 4 Mbps.</p>
+          <p role="status">These settings require Premium. Free exports support up to 480p, 30 fps and 10 Mbps.</p>
           <button type="button" className="primary wide" onClick={showUpgrade}>Upgrade to export</button>
           <button type="button" className="wide" onClick={() => update(exportOptions(o, false))}>Use free settings</button>
         </>

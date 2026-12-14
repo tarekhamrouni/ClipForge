@@ -1,6 +1,6 @@
 # Enable accounts and Premium on Cloudflare Pages or Vercel
 
-Editing requires a signed-in account. No payment is required for Free. Free exports have a moving CutFlint watermark and a maximum short edge of 480 pixels at up to 30 fps and 4 Mbps. Manual captions, subtitle import and all existing timeline tools remain available. Premium unlocks automatic speech transcription and clean exports for **USD 10 per month**.
+Editing requires a signed-in account. No payment is required for Free. Free exports have a moving CutFlint watermark and a maximum short edge of 480 pixels at up to 30 fps and 10 Mbps. Manual captions, subtitle import and all existing timeline tools remain available. Premium unlocks automatic speech transcription and clean exports for **USD 10 per month**.
 
 ## Stripe Tax for new subscriptions
 

@@ -205,7 +205,9 @@ test("free account required for projects and premium settings prompt for upgrade
     await expect(page.getByText("Start export")).toHaveCount(0);
     await click("Use free settings");
   }
-  await page.getByLabel("Bitrate value").fill("5");
+  await page.getByLabel("Bitrate value").fill("10");
+  await expect(page.getByText("Start export")).toBeEnabled();
+  await page.getByLabel("Bitrate value").fill("11");
   await click("Upgrade to export");
   await expect(page.getByRole("dialog")).toContainText("$10");
 });
