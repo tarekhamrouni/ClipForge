@@ -24,7 +24,21 @@ import {
   ListVideo,
 } from "lucide-react";
 import { Logo, Icon, Num, Gallery, Color, Pick } from "./ui";
-import { type Clip, clip, duration, end, patchClip, state, useEditor, set, seek } from "./model";
+import {
+  type Clip,
+  type Kind,
+  slot,
+  captionTrack,
+  visual,
+  clip,
+  duration,
+  end,
+  patchClip,
+  state,
+  useEditor,
+  set,
+  seek,
+} from "./model";
 import { inspect, resources } from "./media";
 import { save, storeFile } from "./storage";
 import { filters, effects, transitions } from "./render";
@@ -101,36 +115,61 @@ export default function Editor({ leave }: { leave: () => void }) {
       window.removeEventListener("pagehide", flush);
     };
   }, [persist]);
-  function add(v: Clip) {
-    if (state().p.tracks[v.lane].locked) {
-      notify("Unlock the track first");
-      return;
-    }
-    edit({ clips: [...state().p.clips, v] });
+  function add(v: Clip, tracks = state().p.tracks) {
+    if (tracks[v.lane]?.locked) return notify("Unlock the layer first");
+    edit({ tracks, clips: [...state().p.clips, v] });
     seek(v.start);
     set({ selected: v.id });
   }
-  function insert(id: string, lane?: number, t?: number) {
-    const a = state().p.assets.find((a) => a.id === id);
-    if (!a) return;
-    const i = lane ?? (a.kind === "audio" ? 4 : tool === "Overlays" ? 2 : 0);
-    if (!(a.kind === "audio" ? [4, 5] : [0, 1, 2]).includes(i)) {
-      notify("Drop on a compatible track");
-      return;
-    }
-    const start =
-      t ??
-      (i === 2
-        ? state().t
-        : Math.max(
-            0,
-            ...state()
-              .p.clips.filter((v) => v.lane === i)
-              .map(end),
-          ));
-    add({ ...clip(id, i, start, a.duration), fit: i === 2 ? "Fit" : "Fill", scale: i === 2 ? 40 : 100 });
+  function graphic(kind: "text" | "overlay", properties: Partial<Clip>) {
+    const { p, t } = state();
+    const { lane, tracks } = slot(p, kind, t, 3000);
+    add({ ...clip("", lane, t), ...properties }, tracks);
   }
-  async function upload(files: File[]) {
+  function insert(id: string, lane?: number, at?: number) {
+    const { p, t } = state();
+    const a = p.assets.find((a) => a.id === id);
+    if (!a) return;
+    const overlay = tool === "Overlays" && a.kind === "image";
+    const kind: Kind = a.kind === "audio" ? "audio" : overlay ? "overlay" : "media";
+    const start = at ?? (overlay ? t : undefined);
+    let tracks = p.tracks;
+    if (lane === undefined) ({ lane, tracks } = slot(p, kind, start, a.duration));
+    const dest = tracks[lane];
+    if (
+      !dest ||
+      !(
+        dest.kind === "media" ||
+        (dest.kind === "overlay" && a.kind !== "audio") ||
+        (dest.kind === "audio" && a.kind === "audio")
+      )
+    )
+      return notify("Drop on a media layer or add a new layer.");
+    if (dest.locked) return notify("Unlock the layer first");
+    const pos = start ?? Math.max(0, ...p.clips.filter((v) => v.lane === lane).map(end));
+    if (p.clips.some((v) => v.lane === lane && pos < end(v) && pos + a.duration > v.start))
+      ({ lane, tracks } = slot(p, kind, pos, a.duration));
+    add(
+      { ...clip(id, lane, pos, a.duration), fit: overlay ? "Fit" : "Fill", scale: overlay ? 40 : 100 },
+      tracks,
+    );
+  }
+  function timedEffect(effect: string, at = state().t, lane?: number) {
+    const { p, selected } = state();
+    if (!effects.includes(effect) || effect === "None") return;
+    const candidates = p.clips.filter(
+      (v) =>
+        visual(p, v) && v.asset && (lane === undefined || v.lane === lane) && v.start <= at && at < end(v),
+    );
+    const target = candidates.find((v) => v.id === selected) ?? candidates.sort((a, b) => b.lane - a.lane)[0];
+    if (!target) return notify("Drop an effect on a video or image, or move the playhead over one.");
+    if (p.tracks[target.lane].locked) return notify("Unlock the layer first");
+    const len = Math.min(2000, end(target) - at);
+    const dest = slot(p, "effects", at, len, target.lane);
+    add({ ...clip("", dest.lane, at, len), effect }, dest.tracks);
+    if (stacked) openPane(null);
+  }
+  async function upload(files: File[], lane?: number, at?: number) {
     for (const f of files) {
       load("Reading " + f.name);
       try {
@@ -141,7 +180,8 @@ export default function Editor({ leave }: { leave: () => void }) {
           assets: [...state().p.assets, a],
           ...(first && a.w ? { ratio: "Original", w: a.w, h: a.h } : {}),
         });
-        insert(a.id);
+        insert(a.id, lane, at);
+        if (at !== undefined) at += a.duration;
         if (a.kind === "video" && !resources.get(a.id)?.pcm)
           notify("No decodable audio. This clip will be silent.");
       } catch (err) {
@@ -179,7 +219,7 @@ export default function Editor({ leave }: { leave: () => void }) {
       );
     if (tool === "Templates")
       return (
-        <fieldset disabled={p.tracks[6].locked}>
+        <fieldset disabled={captionTrack(p)?.locked}>
           <p>Choose a look for all captions.</p>
           <Gallery
             value={p.style.preset}
@@ -218,24 +258,51 @@ export default function Editor({ leave }: { leave: () => void }) {
       return (
         <>
           {["Title", "Custom text", "🔥", "✨", "❤️"].map((text) => (
-            <button
-              type="button"
-              className="wide"
-              key={text}
-              onClick={() => add({ ...clip("", 3, state().t), text })}
-            >
+            <button type="button" className="wide" key={text} onClick={() => graphic("text", { text })}>
               <Plus size={16} />
               {text}
             </button>
           ))}
         </>
       );
-    if (["Filters", "Effects", "Transitions"].includes(tool)) {
-      if (!c || c.lane > 2) return <p>Select a video or image first.</p>;
-      const k = tool === "Filters" ? "filter" : tool === "Effects" ? "effect" : "transition";
+    if (tool === "Effects")
+      return (
+        <>
+          <p>
+            Drag an effect onto a clip or tap to add it at the playhead. Drag its edges to adjust the
+            duration.
+          </p>
+          {effects
+            .filter((v) => v !== "None")
+            .map((v) => (
+              <button
+                type="button"
+                className="wide effectTile"
+                key={v}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData("application/x-clipforge-effect", v);
+                  e.dataTransfer.effectAllowed = "copy";
+                }}
+                onClick={() => timedEffect(v)}
+              >
+                <WandSparkles size={15} />
+                {v}
+              </button>
+            ))}
+          {c?.asset && c.effect !== "None" && (
+            <button type="button" onClick={() => patchClip(c.id, { effect: "None" })}>
+              Remove full clip effect
+            </button>
+          )}
+        </>
+      );
+    if (["Filters", "Transitions"].includes(tool)) {
+      if (!c?.asset || !visual(p, c)) return <p>Select a video or image first.</p>;
+      const k = tool === "Filters" ? "filter" : "transition";
       return (
         <fieldset disabled={p.tracks[c.lane].locked}>
-          {(k === "filter" ? filters : k === "effect" ? effects : transitions).map((v) => (
+          {(k === "filter" ? filters : transitions).map((v) => (
             <button
               type="button"
               className={"wide " + (c[k] === v ? "on" : "")}
@@ -254,7 +321,7 @@ export default function Editor({ leave }: { leave: () => void }) {
                 max={3000}
                 change={(transitionMs) => patchClip(c.id, { transitionMs })}
               />
-              <p>Applied at clip start. Overlap clips on V1 and V2 for a crossfade.</p>
+              <p>Applied at clip start. Overlap clips on different layers for a crossfade.</p>
             </>
           )}
         </fieldset>
@@ -265,7 +332,7 @@ export default function Editor({ leave }: { leave: () => void }) {
         {tool === "Overlays" && (
           <div className="row">
             {["Circle", "Rectangle"].map((shape) => (
-              <button type="button" key={shape} onClick={() => add({ ...clip("", 2, state().t), shape })}>
+              <button type="button" key={shape} onClick={() => graphic("overlay", { shape })}>
                 + {shape}
               </button>
             ))}
@@ -290,11 +357,15 @@ export default function Editor({ leave }: { leave: () => void }) {
                 <button
                   type="button"
                   draggable
-                  onDragStart={(e) => e.dataTransfer.setData("asset", a.id)}
+                  onDragStart={(e) => {
+                    e.dataTransfer.clearData();
+                    e.dataTransfer.setData("application/x-clipforge-asset", a.id);
+                    e.dataTransfer.effectAllowed = "copy";
+                  }}
                   onClick={() => insert(a.id)}
                   title={"Add " + a.name}
                 >
-                  {a.thumb ? <img src={a.thumb} alt="" /> : <Music />}
+                  {a.thumb ? <img draggable={false} src={a.thumb} alt="" /> : <Music />}
                   <strong>{a.name}</strong>
                   <small>{(a.duration / 1000).toFixed(1)}s</small>
                 </button>
@@ -328,7 +399,12 @@ export default function Editor({ leave }: { leave: () => void }) {
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
-        if (e.dataTransfer.files.length) void upload(Array.from(e.dataTransfer.files));
+        if (
+          !e.dataTransfer.getData("application/x-clipforge-asset") &&
+          !e.dataTransfer.getData("application/x-clipforge-effect") &&
+          e.dataTransfer.files.length
+        )
+          void upload(Array.from(e.dataTransfer.files));
       }}
     >
       <input
@@ -449,7 +525,7 @@ export default function Editor({ leave }: { leave: () => void }) {
       </main>
       {divider("timeline")}
       <div className="timelineSlot" hidden={stacked && !!pane}>
-        <Timeline drop={insert} />
+        <Timeline drop={insert} effect={timedEffect} files={upload} />
       </div>
       {message && (
         <div className="toast" role="status">

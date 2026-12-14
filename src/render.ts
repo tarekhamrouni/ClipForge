@@ -1,4 +1,4 @@
-import { type Project, type Clip, source, end, clamp } from "./model";
+import { type Project, type Clip, source, end, clamp, visual, paintOrder, captionTrack } from "./model";
 import { drawWords } from "./captions";
 import { resources, players, wait } from "./media";
 import { fade } from "./audio";
@@ -19,8 +19,16 @@ export function size(p: Project, short: number) {
   return [2 * Math.round((p.w * k) / 2), 2 * Math.round((p.h * k) / 2)];
 }
 type C = CanvasRenderingContext2D;
-function layer(ctx: C, p: Project, c: Clip, t: number, node?: HTMLImageElement | HTMLVideoElement) {
+function layer(
+  ctx: C,
+  p: Project,
+  c: Clip,
+  t: number,
+  node: HTMLImageElement | HTMLVideoElement | undefined,
+  timed: string[],
+) {
   const { width: w, height: h } = ctx.canvas;
+  const has = (name: string) => c.effect === name || timed.includes(name);
   ctx.save();
   const f = clamp((t - c.start) / c.transitionMs, 0, 1);
   ctx.globalAlpha = (c.opacity / 100) * fade(c, t);
@@ -51,9 +59,9 @@ function layer(ctx: C, p: Project, c: Clip, t: number, node?: HTMLImageElement |
     }
   ctx.translate((c.x * w) / 100, (c.y * h) / 100);
   ctx.rotate((c.rotate * Math.PI) / 180);
-  const k = (c.scale / 100) * (c.effect === "Pulse" ? 1 + 0.05 * Math.sin(t / 120) : 1);
+  const k = (c.scale / 100) * (has("Pulse") ? 1 + 0.05 * Math.sin(t / 120) : 1);
   ctx.scale(k * (c.flipX ? -1 : 1), k * (c.flipY ? -1 : 1));
-  if (c.effect === "Shake") ctx.translate(w * 0.01 * Math.sin(t / 30), h * 0.008 * Math.cos(t / 42));
+  if (has("Shake")) ctx.translate(w * 0.01 * Math.sin(t / 30), h * 0.008 * Math.cos(t / 42));
   if (node) {
     const a = p.assets.find((a) => a.id === c.asset)!;
     const sx = (a.w * c.cropX) / 200,
@@ -63,7 +71,7 @@ function layer(ctx: C, p: Project, c: Clip, t: number, node?: HTMLImageElement |
     const ratio = (c.fit === "Fit" ? Math.min : Math.max)(w / sw, h / sh);
     const paint = (r: number) =>
       ctx.drawImage(node, sx, sy, sw, sh, (-sw * r) / 2, (-sh * r) / 2, sw * r, sh * r);
-    if (p.blur && c.lane === 0 && c.fit === "Fit") {
+    if (p.blur && c.lane === p.tracks.findIndex((t) => t.kind === "media") && c.fit === "Fit") {
       ctx.filter = "blur(" + w * 0.035 + "px)";
       paint(Math.max(w / sw, h / sh) * 1.2);
     }
@@ -83,7 +91,7 @@ function layer(ctx: C, p: Project, c: Clip, t: number, node?: HTMLImageElement |
       ((c.temp < 0 ? 170 : 0) + c.tint) +
       "deg) " +
       fx +
-      (c.effect === "Blur" ? " blur(" + w * 0.01 + "px)" : "");
+      (has("Blur") ? " blur(" + w * 0.01 + "px)" : "");
     paint(ratio);
   } else if (c.shape) {
     ctx.fillStyle = c.style.color;
@@ -113,9 +121,7 @@ export async function render(
 ) {
   const ctx = canvas.getContext("2d")!;
   const active = p.clips.filter((c) => t >= c.start && t < end(c));
-  const layers = active
-    .filter((c) => c.lane < 4 && !p.tracks[c.lane].hidden)
-    .sort((a, b) => a.lane - b.lane || a.start - b.start);
+  const layers = active.filter((c) => visual(p, c)).sort((a, b) => paintOrder(p, a, b));
   for (const [id, v] of players) {
     const showing = layers.some((c) => c.id === id);
     if (!playing || !showing) v.pause();
@@ -126,6 +132,7 @@ export async function render(
     }
   }
   const pending: Promise<void>[] = [];
+  const effectsAtTime = active.filter((c) => p.tracks[c.lane].kind === "effects" && !p.tracks[c.lane].hidden);
   const frames = layers.map((c) => {
     let node = resources.get(c.asset)?.node;
     if (node instanceof HTMLVideoElement) {
@@ -147,13 +154,17 @@ export async function render(
       }
       node = v;
     }
-    return { node, c };
+    return {
+      node,
+      c,
+      timed: effectsAtTime.filter((f) => p.tracks[f.lane].target === c.lane).map((f) => f.effect),
+    };
   });
   if (pending.length) await Promise.all(pending);
   ctx.fillStyle = p.bg;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  for (const { node, c } of frames)
-    if (!(node instanceof HTMLVideoElement) || node.readyState >= 2) layer(ctx, p, c, t, node);
-  if (!p.tracks[6].hidden)
+  for (const { node, c, timed } of frames)
+    if (!(node instanceof HTMLVideoElement) || node.readyState >= 2) layer(ctx, p, c, t, node, timed);
+  if (!captionTrack(p)?.hidden)
     for (const c of active) if (c.words.length) drawWords(ctx, c.words, source(c, t), p.style);
 }

@@ -6,6 +6,7 @@ export type Asset = {
   w: number;
   h: number;
   thumb: string;
+  squareThumb?: boolean;
   strip?: string;
   peaks: number[];
   peak: number;
@@ -94,13 +95,17 @@ export async function inspect(file: File, known?: Asset): Promise<Asset> {
       strip = "",
       peak = 0;
     const peaks: number[] = [];
-    if (!known && w) {
+    if (w && !known?.squareThumb) {
       const c = document.createElement("canvas");
-      c.width = 160;
-      c.height = 100;
-      c.getContext("2d")!.drawImage(node, 0, 0, 160, 100);
-      thumb = c.toDataURL("image/jpeg", 0.72);
-      if (node instanceof HTMLVideoElement && duration > 500) {
+      c.width = c.height = 320;
+      const frame = c.getContext("2d")!;
+      const scale = 320 / Math.max(w, h);
+      frame.fillStyle = "#000";
+      frame.fillRect(0, 0, 320, 320);
+      frame.drawImage(node, (320 - w * scale) / 2, (320 - h * scale) / 2, w * scale, h * scale);
+      thumb = c.toDataURL("image/jpeg", 0.9);
+      if (known) Object.assign(known, { thumb, squareThumb: true });
+      if (!known && node instanceof HTMLVideoElement && duration > 500) {
         const tiles = Math.min(12, Math.ceil(duration / 1000));
         c.width = tiles * 72;
         c.height = 42;
@@ -142,7 +147,9 @@ export async function inspect(file: File, known?: Asset): Promise<Asset> {
       }
     }
     resources.set(id, { url, node, pcm });
-    return known ?? { id, name: file.name, kind, duration, w, h, thumb, strip, peak, peaks };
+    return (
+      known ?? { id, name: file.name, kind, duration, w, h, thumb, squareThumb: true, strip, peak, peaks }
+    );
   } catch (e) {
     URL.revokeObjectURL(url);
     throw e;

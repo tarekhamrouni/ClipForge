@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Plus, Trash2, Scissors, Combine, AudioLines } from "lucide-react";
 import {
   type Clip,
+  captionTrack,
+  slot,
+  effectLimit,
   type Style,
   type Word,
   clip,
@@ -103,11 +106,46 @@ export function StylePanel({
 }
 export function Properties({ c, captions }: { c?: Clip; captions: boolean }) {
   const p = useEditor((s) => s.p);
+  if (c && p.tracks[c.lane].kind === "effects") {
+    const limit = effectLimit(p, c);
+    return (
+      <>
+        <h3>{c.effect} effect</h3>
+        <fieldset disabled={p.tracks[c.lane].locked}>
+          <Num
+            label="Start (s)"
+            value={c.start / 1000}
+            step={0.01}
+            max={Math.max(0, limit - c.len) / 1000}
+            change={(v) => patchClip(c.id, { start: Math.round(v * 1000) }, c.id + "start")}
+          />
+          <Num
+            label="Duration (s)"
+            value={c.len / 1000}
+            step={0.01}
+            min={0.01}
+            max={Math.max(10, limit - c.start) / 1000}
+            change={(v) => patchClip(c.id, { len: Math.round(v * 1000) }, c.id + "length")}
+          />
+          <button
+            type="button"
+            className="wide"
+            onClick={() => {
+              state().edit({ clips: p.clips.filter((v) => v.id !== c.id) });
+              set({ selected: "" });
+            }}
+          >
+            Remove effect
+          </button>
+        </fieldset>
+      </>
+    );
+  }
   if (captions)
     return (
       <>
         <h3>Caption style</h3>
-        <fieldset disabled={p.tracks[6].locked}>
+        <fieldset disabled={captionTrack(p)?.locked}>
           <StylePanel s={p.style} update={(style) => state().edit({ style }, "captions")} />
         </fieldset>
       </>
@@ -140,7 +178,7 @@ export function Properties({ c, captions }: { c?: Clip; captions: boolean }) {
     <>
       <h3>{a?.name || c.shape || "Text"}</h3>
       <fieldset disabled={p.tracks[c.lane].locked}>
-        {c.text !== "" || c.lane === 3 ? (
+        {c.text !== "" || p.tracks[c.lane].kind === "text" ? (
           <>
             <textarea aria-label="Title" value={c.text} onChange={(e) => change({ text: e.target.value })} />
             <StylePanel s={c.style} title update={(style) => change({ style })} />
@@ -153,7 +191,7 @@ export function Properties({ c, captions }: { c?: Clip; captions: boolean }) {
             change={(color) => change({ style: { ...c.style, color } })}
           />
         )}
-        {c.lane < 4 && (
+        {p.tracks[c.lane].kind !== "audio" && a?.kind !== "audio" && (
           <>
             <details open>
               <summary>Transform</summary>
@@ -218,13 +256,13 @@ export function Properties({ c, captions }: { c?: Clip; captions: boolean }) {
               >
                 Normalize
               </button>
-              {c.lane < 3 && (
+              {p.tracks[c.lane].kind !== "audio" && a.kind === "video" && (
                 <button
                   type="button"
-                  disabled={p.tracks[4].locked}
                   onClick={() => {
+                    const { lane, tracks } = slot(p, "audio", c.start, c.len);
                     const next = {
-                      ...clip(a.id, 4, c.start, c.len),
+                      ...clip(a.id, lane, c.start, c.len),
                       offset: c.offset,
                       speed: c.speed,
                       volume: c.volume,
@@ -232,6 +270,7 @@ export function Properties({ c, captions }: { c?: Clip; captions: boolean }) {
                       fadeOut: c.fadeOut,
                     };
                     state().edit({
+                      tracks,
                       clips: [...p.clips.map((v) => (v === c ? { ...c, mute: true } : v)), next],
                     });
                     set({ selected: next.id });
@@ -355,7 +394,7 @@ export function Transcript({ c, notify }: { c: Clip; notify: Notify }) {
     }
   }
   return (
-    <fieldset disabled={p.tracks[6].locked || p.tracks[c.lane].locked}>
+    <fieldset disabled={captionTrack(p)?.locked || p.tracks[c.lane].locked}>
       <Pick
         label="Language"
         items={[

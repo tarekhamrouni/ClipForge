@@ -1,6 +1,11 @@
 import { create } from "zustand";
 import { type Asset, uid } from "./media";
-export const lanes = ["V1", "V2", "Overlay", "Text", "A1", "A2", "Captions"];
+export const kinds = ["media", "overlay", "text", "audio", "captions", "effects"] as const;
+export type Kind = (typeof kinds)[number];
+export function track(kind: Kind = "media", manual = false, target = -1) {
+  return { kind, manual, target, hidden: false, locked: false, muted: false };
+}
+export type Track = ReturnType<typeof track>;
 export type Word = {
   id: string;
   text: string;
@@ -93,14 +98,75 @@ export function project(name = "Untitled project") {
     blur: false,
     assets: [] as Asset[],
     clips: [] as Clip[],
-    tracks: lanes.map(() => ({ hidden: false, locked: false, muted: false })),
+    tracks: [] as Track[],
     style: { ...style },
     modified: Date.now(),
   };
 }
 export type Project = ReturnType<typeof project>;
 export const end = (c: Clip) => c.start + c.len;
-export const duration = (p: Project) => p.clips.reduce((v, c) => Math.max(v, end(c)), 0);
+export const duration = (p: Project) =>
+  p.clips.reduce((v, c) => (p.tracks[c.lane]?.kind === "effects" ? v : Math.max(v, end(c))), 0);
+export const captionTrack = (p: Project) => p.tracks.find((t) => t.kind === "captions");
+export function effectLimit(p: Project, fx: Clip) {
+  const target = p.tracks[fx.lane].target;
+  return p.clips.reduce((max, c) => (c.lane === target && c.asset ? Math.max(max, end(c)) : max), 0);
+}
+export function paintOrder(p: Project, a: Clip, b: Clip) {
+  const rank = (c: Clip) => {
+    const kind = p.tracks[c.lane].kind;
+    return kind === "text" ? 2 : kind === "overlay" ? 1 : 0;
+  };
+  return rank(a) - rank(b) || a.lane - b.lane || a.start - b.start;
+}
+export function visual(p: Project, c: Clip) {
+  const kind = p.tracks[c.lane]?.kind;
+  return (
+    kind !== "audio" &&
+    kind !== "effects" &&
+    !p.tracks[c.lane]?.hidden &&
+    (!c.asset || p.assets.find((a) => a.id === c.asset)?.kind !== "audio")
+  );
+}
+export function visibleTracks(p: Project) {
+  const used = new Set(p.clips.map((c) => c.lane));
+  const captions = p.clips.some((c) => c.words.length);
+  return p.tracks
+    .map((_, i) => i)
+    .filter((i) => (p.tracks[i].kind === "captions" ? captions : used.has(i) || p.tracks[i].manual));
+}
+// Older projects used fixed slots. Keep clip indices and their mute/lock settings intact.
+export const legacyKinds: Kind[] = ["media", "media", "overlay", "text", "audio", "audio", "captions"];
+function syncTracks(p: Project) {
+  if (p.tracks.some((t) => !t.kind)) p.tracks = p.tracks.map((t, i) => ({ ...track(legacyKinds[i]), ...t }));
+  if (!captionTrack(p) && p.clips.some((c) => c.words.length)) p.tracks = [...p.tracks, track("captions")];
+  if (p.tracks.some((t) => t.kind === "effects")) {
+    const ends = new Map<number, number>();
+    for (const c of p.clips)
+      if (c.asset && p.tracks[c.lane].kind !== "effects")
+        ends.set(c.lane, Math.max(ends.get(c.lane) ?? 0, end(c)));
+    p.clips = p.clips.flatMap((c) => {
+      const tr = p.tracks[c.lane];
+      if (tr.kind !== "effects") return [c];
+      const limit = ends.get(tr.target) ?? 0;
+      return limit <= c.start ? [] : [end(c) > limit ? { ...c, len: limit - c.start } : c];
+    });
+  }
+  return p;
+}
+export function slot(p: Project, kind: Kind, start?: number, len = 0, target = -1) {
+  const lane = p.tracks.findIndex(
+    (t, i) =>
+      t.kind === kind &&
+      !t.locked &&
+      !t.hidden &&
+      t.target === target &&
+      (start === undefined || !p.clips.some((c) => c.lane === i && start < end(c) && start + len > c.start)),
+  );
+  return lane >= 0
+    ? { lane, tracks: p.tracks }
+    : { lane: p.tracks.length, tracks: [...p.tracks, track(kind, false, target)] };
+}
 export const source = (c: Clip, t: number) => c.offset + (t - c.start) * c.speed;
 export const local = (c: Clip, t: number) => Math.round(c.start + (t - c.offset) / c.speed);
 export const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
@@ -165,7 +231,14 @@ export const useEditor = create<Store>((set) => ({
   playing: false,
   open: (p) => {
     key = "";
-    set({ p, past: [], future: [], selected: p.clips[0]?.id || "", t: 0, playing: false });
+    set({
+      p: syncTracks({ ...p }),
+      past: [],
+      future: [],
+      selected: p.clips[0]?.id || "",
+      t: 0,
+      playing: false,
+    });
   },
   edit: (patch, group = "") =>
     set((s) => {
@@ -173,7 +246,7 @@ export const useEditor = create<Store>((set) => ({
         join = group && group === key && now - last < 400;
       key = group;
       last = now;
-      const p = { ...s.p, ...patch, modified: now };
+      const p = syncTracks({ ...s.p, ...patch, modified: now });
       return {
         p,
         past: join ? s.past : [...s.past.slice(-59), s.p],

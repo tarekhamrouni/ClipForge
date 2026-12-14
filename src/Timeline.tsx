@@ -14,13 +14,16 @@ import {
   Minus,
   Plus,
   Combine,
+  ListPlus,
 } from "lucide-react";
 import {
   type Clip,
   clamp,
   duration,
+  effectLimit,
   end,
-  lanes,
+  track as newTrack,
+  visibleTracks,
   local,
   move,
   patchClip,
@@ -102,25 +105,28 @@ export function shortcuts(e: KeyboardEvent) {
 const Strip = memo(function Strip({ c, px, snap }: { c: Clip; px: number; snap: boolean }) {
   const a = useEditor((s) => s.p.assets.find((a) => a.id === c.asset)),
     selected = useEditor((s) => s.selected === c.id);
+  const kind = useEditor((s) => s.p.tracks[c.lane]?.kind);
+  const fx = kind === "effects";
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el || !a?.peaks.length) return;
     const ctx = el.getContext("2d")!;
     el.width = Math.min(8000, Math.ceil(c.len * px));
-    ctx.fillStyle = c.lane >= 4 ? "#52e0ca" : "#ffe2c2";
+    ctx.fillStyle = kind === "audio" || a.kind === "audio" ? "#52e0ca" : "#ffe2c2";
     for (let i = 0; i < el.width; i += 2) {
       const n = (c.offset + (c.len * c.speed * i) / el.width) / 20;
       const h = Math.min(18, 1 + 22 * (a.peaks[Math.floor(n)] || 0));
       ctx.fillRect(i, 10 - h / 2, 1.3, h);
     }
-  }, [a, c, px]);
+  }, [a, c, px, kind]);
   function drag(e: React.PointerEvent) {
     e.stopPropagation();
     const { p } = state(),
       mode = (e.target as HTMLElement).dataset.edge;
     set({ selected: c.id, playing: false });
     if (p.tracks[c.lane].locked) return;
+    const rows = visibleTracks(p);
     const points = p.clips.filter((o) => o !== c).flatMap((o) => [o.start, end(o)]);
     const align = (t: number) => (snap ? (points.find((n) => Math.abs(t - n) * px < 6) ?? t) : t);
     const group = uid();
@@ -128,8 +134,19 @@ const Strip = memo(function Strip({ c, px, snap }: { c: Clip; px: number; snap: 
       const d = Math.round((v.clientX - e.clientX) / px);
       const limit =
         a && a.kind !== "image" ? c.start + Math.round((a.duration - c.offset) / c.speed) : 1800000;
-      const lane = c.lane + Math.round((v.clientY - e.clientY) / 46);
-      const allowed = (c.lane < 2 && [0, 1].includes(lane)) || (c.lane >= 4 && [4, 5].includes(lane));
+      const lane = rows[rows.indexOf(c.lane) + Math.round((v.clientY - e.clientY) / 46)];
+      const allowed = !fx && lane !== undefined && p.tracks[lane].kind === kind;
+      if (fx) {
+        const max = effectLimit(p, c);
+        const length = Math.min(34, c.len);
+        if (mode === "left") {
+          const start = clamp(align(c.start + d), 0, end(c) - length);
+          patchClip(c.id, { start, len: end(c) - start }, group);
+        } else if (mode === "right") {
+          patchClip(c.id, { len: clamp(align(end(c) + d) - c.start, length, max - c.start) }, group);
+        } else patchClip(c.id, { start: clamp(align(c.start + d), 0, Math.max(0, max - c.len)) }, group);
+        return;
+      }
       const left = align(c.start + d);
       const next =
         mode === "left"
@@ -150,19 +167,23 @@ const Strip = memo(function Strip({ c, px, snap }: { c: Clip; px: number; snap: 
   return (
     <button
       type="button"
-      aria-label={"Select " + (a?.name || c.text || c.shape)}
+      aria-label={"Select " + (a?.name || c.text || c.shape || c.effect)}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
           seek(c.start);
           set({ selected: c.id });
         }
       }}
-      className={"strip l" + c.lane + (selected ? " chosen" : "")}
+      className={
+        "strip " +
+        (fx ? "fx" : kind === "audio" || a?.kind === "audio" ? "l4" : kind === "text" ? "l3" : "visual") +
+        (selected ? " chosen" : "")
+      }
       style={{
         left: c.start * px,
         width: Math.max(3, c.len * px),
         backgroundImage:
-          c.lane < 3 && a?.thumb
+          kind !== "audio" && a?.thumb
             ? "linear-gradient(#1112,#1c100999),url(" + (a.strip || a.thumb) + ")"
             : undefined,
         backgroundSize: a?.strip
@@ -172,22 +193,32 @@ const Strip = memo(function Strip({ c, px, snap }: { c: Clip; px: number; snap: 
       }}
       onPointerDown={drag}
     >
-      <strong>{a?.name || c.text || c.shape}</strong>
+      <strong>{a?.name || c.text || c.shape || c.effect}</strong>
       <canvas height="20" ref={ref} />
       <i data-edge="left" title="Trim start" />
       <i data-edge="right" title="Trim end" />
     </button>
   );
 });
-export function Timeline({ drop }: { drop: (id: string, lane: number, t: number) => void }) {
+export function Timeline({
+  drop,
+  effect,
+  files,
+}: {
+  drop: (id: string, lane?: number, t?: number) => void;
+  effect: (name: string, t: number, lane?: number) => void;
+  files: (files: File[], lane?: number, t?: number) => void;
+}) {
   const p = useEditor((s) => s.p),
     selected = useEditor((s) => s.selected),
     t = useEditor((s) => s.t),
     edit = state().edit;
+  const rows = visibleTracks(p);
+  const media = rows.filter((i) => p.tracks[i].kind === "media");
   const [manualZoom, zoom] = useState<number | "fit" | null>(null),
     [viewport, measure] = useState(0),
     [snap, magnet] = useState(true);
-  const scroll = useRef<HTMLDivElement>(null);
+  const scroll = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = scroll.current!;
     const observer = new ResizeObserver(() => {
@@ -213,6 +244,21 @@ export function Timeline({ drop }: { drop: (id: string, lane: number, t: number)
   return (
     <section className="timeline">
       <div className="row bar">
+        <button
+          type="button"
+          className="addLayer"
+          title="Add layer"
+          aria-label="Add layer"
+          onClick={() => {
+            edit({ tracks: [...p.tracks, newTrack("media", true)] });
+            requestAnimationFrame(() => {
+              if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
+            });
+          }}
+        >
+          <ListPlus size={16} />
+          <span>Layer</span>
+        </button>
         {(
           [
             ["Split", Scissors],
@@ -270,9 +316,25 @@ export function Timeline({ drop }: { drop: (id: string, lane: number, t: number)
         />
         <Icon icon={Plus} label="Zoom timeline in" action={() => zoom(Math.min(0.35, px * 1.5))} />
       </div>
-      <div
+      <section
+        aria-label="Timeline layers"
         className="scroll"
         ref={scroll}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const rail = (e.target as HTMLElement).closest<HTMLElement>("[data-lane]");
+          const lane = rail ? Number(rail.dataset.lane) : undefined;
+          const x =
+            e.clientX - e.currentTarget.getBoundingClientRect().left + e.currentTarget.scrollLeft - 122;
+          const at = Math.max(0, Math.round(x / px));
+          const asset = e.dataTransfer.getData("application/x-clipforge-asset");
+          const name = e.dataTransfer.getData("application/x-clipforge-effect");
+          if (asset) drop(asset, lane, at);
+          else if (name) effect(name, at, lane);
+          else if (e.dataTransfer.files.length) files(Array.from(e.dataTransfer.files), lane, at);
+        }}
         onPointerDownCapture={(e) => {
           // Keep time under the pointer stable when trimming changes the project duration.
           if ((e.target as HTMLElement).closest(".strip")) zoom(px);
@@ -298,52 +360,68 @@ export function Timeline({ drop }: { drop: (id: string, lane: number, t: number)
               </span>
             ))}
           </div>
-          {[6, 0, 4, 1, 2, 3, 5].map((i) => {
+          {!rows.length && <div className="emptyTimeline">Drop media here or add a layer</div>}
+          {rows.map((i) => {
             const track = p.tracks[i];
-            const change = (k: keyof typeof track) =>
+            const label =
+              track.kind === "media"
+                ? "Layer " + (media.indexOf(i) + 1)
+                : track.kind === "effects"
+                  ? "Effects"
+                  : track.kind === "captions"
+                    ? "Captions"
+                    : track.kind === "audio"
+                      ? "Audio"
+                      : track.kind === "text"
+                        ? "Text"
+                        : "Overlay";
+            const empty = track.manual && !p.clips.some((c) => c.lane === i);
+            const change = (k: "hidden" | "locked" | "muted" | "manual") =>
               edit({ tracks: p.tracks.map((tr, j) => (i === j ? { ...tr, [k]: !tr[k] } : tr)) });
             return (
               <div className="lane" key={i}>
                 <div className="laneName">
-                  {lanes[i]}
+                  {label}
                   <Icon
                     icon={track.locked ? Lock : Unlock}
-                    label={"Lock " + lanes[i]}
+                    label={"Lock " + label}
                     on={track.locked}
                     action={() => change("locked")}
                   />
-                  {i < 4 || i === 6 ? (
+                  {track.kind !== "audio" ? (
                     <Icon
                       icon={track.hidden ? EyeOff : Eye}
-                      label={"Visibility " + lanes[i]}
+                      label={"Visibility " + label}
+                      on={track.hidden}
                       action={() => change("hidden")}
                     />
                   ) : null}
-                  {[0, 1, 2, 4, 5].includes(i) && (
+                  {(track.kind === "media" || track.kind === "audio" || track.kind === "overlay") && (
                     <Icon
                       icon={track.muted ? VolumeX : Volume2}
-                      label={"Mute " + lanes[i]}
+                      label={"Mute " + label}
+                      on={track.muted}
                       action={() => change("muted")}
                     />
                   )}
                 </div>
                 <fieldset
-                  aria-label={lanes[i] + " track"}
+                  aria-label={label + " track"}
                   className="rail"
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) =>
-                    drop(
-                      e.dataTransfer.getData("asset"),
-                      i,
-                      Math.max(
-                        0,
-                        Math.round((e.clientX - e.currentTarget.getBoundingClientRect().left) / px),
-                      ),
-                    )
-                  }
+                  data-lane={i}
                   onPointerDown={(e) => seek((e.clientX - e.currentTarget.getBoundingClientRect().left) / px)}
                 >
-                  {i === 6
+                  {empty && !track.locked && (
+                    <button
+                      type="button"
+                      className="removeLayer"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={() => change("manual")}
+                    >
+                      Remove empty layer
+                    </button>
+                  )}
+                  {track.kind === "captions"
                     ? p.clips.flatMap((c) =>
                         c.words.map((w) => {
                           const a = Math.max(c.start, local(c, w.start)),
@@ -374,7 +452,7 @@ export function Timeline({ drop }: { drop: (id: string, lane: number, t: number)
           })}
           <div className="needle" style={{ left: 122 + t * px }} />
         </div>
-      </div>
+      </section>
     </section>
   );
 }

@@ -1,5 +1,5 @@
 import { openDB } from "idb";
-import { type Project, clip, project } from "./model";
+import { type Project, clip, project, track, kinds, legacyKinds } from "./model";
 import { inspect, release, uid } from "./media";
 import { sampleWords } from "./captions";
 const db = () =>
@@ -55,6 +55,7 @@ export async function demo() {
   const a = await inspect(file);
   await storeFile(a.id, file);
   p.assets = [a];
+  p.tracks = [track(), track("captions")];
   p.clips = [{ ...clip(a.id, 0, 0, a.duration), words: sampleWords.map((w) => ({ ...w, id: uid() })) }];
   return p;
 }
@@ -99,8 +100,13 @@ export async function unpack(file: Blob) {
   };
   if (
     !checkShape(record, project()) ||
-    record.tracks.length !== 7 ||
-    record.tracks.some((t) => !checkShape(t, project().tracks[0])) ||
+    record.tracks.length > 10000 ||
+    record.tracks.some(
+      (t, i) =>
+        !checkShape(t, { hidden: false, locked: false, muted: false }) ||
+        (t.kind === undefined ? !legacyKinds[i] : !checkShape(t, track()) || !kinds.includes(t.kind)) ||
+        (t.kind === "effects" && (!Number.isInteger(t.target) || !record.tracks[t.target])),
+    ) ||
     record.w < 1 ||
     record.h < 1 ||
     record.w > 32768 ||
@@ -133,7 +139,8 @@ export async function unpack(file: Blob) {
       if (
         !checkShape(c, clip()) ||
         c.lane < 0 ||
-        c.lane > 5 ||
+        c.lane >= p.tracks.length ||
+        p.tracks[c.lane]?.kind === "captions" ||
         !Number.isInteger(c.lane) ||
         c.len <= 0 ||
         c.start < 0 ||

@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Play, Pause, Maximize, Scan, RotateCw, Scaling, SkipBack } from "lucide-react";
 import {
   type Clip,
+  visual,
+  paintOrder,
+  captionTrack,
   clamp,
   duration,
   end,
@@ -83,19 +86,19 @@ export function Preview({
       }
     };
   }, [p, playing, pausedTime, busy, total]);
-  const target = c && c.lane < 4 && t >= c.start && t <= end(c) ? c : undefined;
+  const target = c && visual(p, c) && t >= c.start && t <= end(c) ? c : undefined;
   function drag(e: React.PointerEvent, mode: string) {
     const rect = ref.current!.getBoundingClientRect(),
       key = uid();
     set({ playing: false });
     const layer =
       target ??
-      p.clips.filter((v) => v.lane < 4 && t >= v.start && t < end(v)).sort((a, b) => b.lane - a.lane)[0];
+      p.clips.filter((v) => visual(p, v) && t >= v.start && t < end(v)).sort((a, b) => paintOrder(p, b, a))[0];
     if (!captions && layer) set({ selected: layer.id });
     function update(v: PointerEvent) {
       const dx = ((v.clientX - e.clientX) / rect.width) * 100,
         dy = ((v.clientY - e.clientY) / rect.height) * 100;
-      if (captions && p.tracks[6].locked) return;
+      if (captions && captionTrack(p)?.locked) return;
       if (captions)
         state().edit(
           { style: { ...p.style, x: clamp(p.style.x + dx, 0, 100), y: clamp(p.style.y + dy, 0, 100) } },
