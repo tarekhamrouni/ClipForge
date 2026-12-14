@@ -57,7 +57,7 @@ test("account settings and billing on desktop and mobile", async ({ page }, info
   await page.getByLabel("Email address").fill(user.email);
   await page.getByLabel("Password", { exact: true }).fill("example-only");
   await click("Log in");
-  await expect(page.getByText("ClipForge Free", { exact: true })).toBeVisible();
+  await expect(page.getByText("CutFlint Free", { exact: true })).toBeVisible();
   await expect(page.getByText(/Your invoices will appear/)).toBeVisible();
   await click("Account");
   await page.getByLabel("Display name").fill("Alex");
@@ -101,13 +101,13 @@ test("account settings and billing on desktop and mobile", async ({ page }, info
   await click("Refresh");
   await expect(page.getByText(/^Ends /)).toBeVisible();
   await expect(page.getByRole("button", { name: "Cancel plan" })).toHaveCount(0);
-  await click("Back to ClipForge");
+  await click("Back to CutFlint");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.setViewportSize({ width: 1280, height: 800 });
   for (const tab of ["Account", "Billing"]) {
     await page.locator(".home .accountButton").click();
     await page.getByRole("dialog").getByRole("button", { name: tab, exact: true }).click();
-    await page.getByRole("dialog").getByRole("link", { name: "ClipForge home" }).click();
+    await page.getByRole("dialog").getByRole("link", { name: "CutFlint home" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page).toHaveURL("/");
   }

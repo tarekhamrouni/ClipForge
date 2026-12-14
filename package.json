@@ -1,5 +1,5 @@
 {
-  "name": "clipforge",
+  "name": "cutflint",
   "version": "1.0.0",
   "description": "Local-first video editor with on-device Whisper captions",
   "scripts": {

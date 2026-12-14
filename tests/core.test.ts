@@ -59,7 +59,7 @@ test("round trip IndexedDB", async () => {
   expect(await list()).toHaveLength(0);
 });
 import { premiumActive } from "../api/billing";
-test("only the owner's active monthly ClipForge subscription qualifies", () => {
+test("only the owner's active monthly CutFlint subscription qualifies", () => {
   const plan = {
     status: "active",
     pause_collection: null,

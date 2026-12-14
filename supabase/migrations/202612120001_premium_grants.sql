@@ -25,7 +25,7 @@ begin
   return new;
 exception
   when no_data_found then
-    raise exception 'No ClipForge account found. Have the recipient sign up first.';
+    raise exception 'No CutFlint account found. Have the recipient sign up first.';
   when too_many_rows then
     raise exception 'Multiple accounts match this email. Check Authentication > Users.';
 end;

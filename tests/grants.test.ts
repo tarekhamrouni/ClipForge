@@ -20,7 +20,7 @@ test("manual grants bind to existing accounts and enforce ownership, expiry and 
     await pg.exec("insert into premium_grants(email) values (' OWNER@example.com '),('other@example.com')");
     await pg.exec(migration);
     await expect(pg.exec("insert into premium_grants(email) values ('unknown@example.com')")).rejects.toThrow(
-      "No ClipForge account",
+      "No CutFlint account",
     );
     await pg.exec("set role anon");
     await expect(pg.query(select)).rejects.toThrow("permission denied");

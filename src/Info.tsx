@@ -74,7 +74,7 @@ function Support() {
           </select>
           <a
             className="button primary"
-            href={"mailto:" + email + "?subject=" + encodeURIComponent("ClipForge — " + topic)}
+            href={"mailto:" + email + "?subject=" + encodeURIComponent("CutFlint — " + topic)}
           >
             Compose email <ArrowUpRight size={16} />
           </a>
@@ -93,7 +93,7 @@ function Support() {
         <summary>Where are my videos and backups?</summary>
         <p>
           Open My projects in the same browser profile and on the same device. Use Back up project to save a
-          .clipforge file and Import project to restore it. Clearing site data can remove all local projects.
+          .cutflint file and Import project to restore it. Clearing site data can remove all local projects.
           Signing in on another device does not transfer them.
         </p>
       </details>
@@ -136,7 +136,7 @@ function Privacy() {
   return (
     <>
       <p>
-        ClipForge processes your account and billing information to provide the editor and Premium. Contact
+        CutFlint processes your account and billing information to provide the editor and Premium. Contact
         the operator at <Contact /> for privacy questions and requests.
       </p>
       <h2>Media and browser storage</h2>
@@ -155,11 +155,11 @@ function Privacy() {
       <p>
         Supabase handles email addresses, password authentication, optional display names, account identifiers
         and complimentary access. Stripe processes payment details, subscriptions, invoices and transaction
-        records. ClipForge links the Stripe customer to your account ID and email. Card details go directly to
+        records. CutFlint links the Stripe customer to your account ID and email. Card details go directly to
         Stripe.
       </p>
       <p>
-        Cloudflare Pages and Vercel provide hosting for ClipForge and its billing API. Hosting and
+        Cloudflare Pages and Vercel provide hosting for CutFlint and its billing API. Hosting and
         authentication providers may process network addresses, request times, device information and
         diagnostic logs. Our email provider processes the address and information you send when asking for
         help.
@@ -200,7 +200,7 @@ function Terms() {
   return (
     <>
       <p>
-        These terms cover the ClipForge video editor and Premium membership. For service questions or consumer
+        These terms cover the CutFlint video editor and Premium membership. For service questions or consumer
         requests contact <Contact />. Use the service only if you can agree to these terms or have the
         necessary permission from a parent or guardian.
       </p>
@@ -248,7 +248,7 @@ function Refunds() {
   return (
     <>
       <p>
-        ClipForge Premium renews monthly at US $10. Stripe shows the final amount and currency at checkout.
+        CutFlint Premium renews monthly at US $10. Stripe shows the final amount and currency at checkout.
         Free editing does not require a subscription.
       </p>
       <h2>Stop future renewals</h2>
@@ -257,7 +257,7 @@ function Refunds() {
           Sign in and open <a href="/?settings=billing">Billing</a>.
         </li>
         <li>Select Cancel plan, review the end date and confirm in Stripe.</li>
-        <li>Return to ClipForge and refresh Billing to check the scheduled end date.</li>
+        <li>Return to CutFlint and refresh Billing to check the scheduled end date.</li>
       </ol>
       <p>
         Cancel before the next renewal to stop that charge. Access continues until the effective end date
@@ -281,7 +281,7 @@ function Refunds() {
         You can use this wording.
       </p>
       <blockquote>
-        I withdraw from my ClipForge Premium contract. My name, account email, subscription date and today’s
+        I withdraw from my CutFlint Premium contract. My name, account email, subscription date and today’s
         date are included below.
       </blockquote>
       <p>
@@ -292,7 +292,7 @@ function Refunds() {
 }
 export function Info() {
   useEffect(() => {
-    if (current) document.title = current.title + " · ClipForge";
+    if (current) document.title = current.title + " · CutFlint";
   }, []);
   if (!current) return null;
   return (
@@ -303,7 +303,7 @@ export function Info() {
         <ThemeButton />
         <a href="/" className="button quiet">
           <ArrowLeft size={15} />
-          Back to ClipForge
+          Back to CutFlint
         </a>
       </header>
       <div className="infoLayout">

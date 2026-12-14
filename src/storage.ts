@@ -91,7 +91,7 @@ function checkShape(actual: unknown, expected: unknown) {
   return typeof actual === typeof expected && (typeof actual !== "number" || Number.isFinite(actual));
 }
 export async function unpack(file: Blob) {
-  const bad = Error("Invalid or incompatible ClipForge archive");
+  const bad = Error("Invalid or incompatible CutFlint archive");
   if ((await file.slice(0, 6).text()) !== "CLIP01") throw bad;
   let offset = 10 + new DataView(await file.slice(6, 10).arrayBuffer()).getUint32(0);
   if (offset > 16000000 || offset > file.size) throw bad;

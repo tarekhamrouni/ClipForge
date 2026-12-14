@@ -9,7 +9,7 @@ export function Logo({ disabled = false }: { disabled?: boolean }) {
     <a
       className="brand"
       href="/"
-      aria-label="ClipForge home"
+      aria-label="CutFlint home"
       aria-disabled={disabled || undefined}
       onClick={(event) => {
         if (disabled) return event.preventDefault();
@@ -19,10 +19,11 @@ export function Logo({ disabled = false }: { disabled?: boolean }) {
       }}
     >
       <svg width="32" height="32" viewBox="0 0 36 36" aria-hidden="true">
-        <path fill="#ff9a32" d="M3 8Q3 1 10 5L20 11L13 16L3 11Z" />
-        <path fill="#f45a08" d="M3 14L12 19L22 12L31 17Q35 19 30 22L10 34Q3 37 3 30L3 25L12 20L3 19Z" />
+        <path fill="#f45a08" d="M4 5Q4 1 8 3L22 11L13 18L4 25Z"/>
+        <path fill="#ff8522" d="M4 29L23 14L32 19Q35 21 31 23L9 34Q4 36 4 31Z"/>
+        <path fill="#ff9a32" d="M28 0L30 5L35 7L30 9L28 14L26 9L21 7L26 5Z"/>
       </svg>
-      ClipForge
+      CutFlint
     </a>
   );
 }

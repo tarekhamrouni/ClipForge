@@ -1,6 +1,6 @@
 # Enable accounts and Premium on Cloudflare Pages or Vercel
 
-The free editor needs no account. Free exports contain a ClipForge watermark. Manual captions, subtitle import and all existing timeline tools remain available. Premium unlocks automatic speech transcription and clean exports for **USD 10 per month**.
+The free editor needs no account. Free exports contain a CutFlint watermark. Manual captions, subtitle import and all existing timeline tools remain available. Premium unlocks automatic speech transcription and clean exports for **USD 10 per month**.
 
 ## Stripe Tax for new subscriptions
 
@@ -33,11 +33,11 @@ Only trusted database administrators should edit this table. The authenticated a
 
 ## 2. Stripe
 
-Start in Stripe test mode. [Create a product](https://dashboard.stripe.com/test/products) named ClipForge Premium with a fixed recurring price of USD 10.00 every month, per unit. Copy its price ID. Configure the [customer portal](https://dashboard.stripe.com/test/settings/billing/portal) to permit subscription cancellation and payment method changes. Disable plan changes, quantity editing and trials for this offer.
+Start in Stripe test mode. [Create a product](https://dashboard.stripe.com/test/products) named CutFlint Premium with a fixed recurring price of USD 10.00 every month, per unit. Copy its price ID. Configure the [customer portal](https://dashboard.stripe.com/test/settings/billing/portal) to permit subscription cancellation and payment method changes. Disable plan changes, quantity editing and trials for this offer.
 
 ## 3. Vercel environment
 
-In the ClipForge project, add these environment variables to the intended deployment environment, then redeploy. Keep the Stripe secret only in the server environment. Never paste it into a chat, a Git commit or a public browser variable.
+In the CutFlint project, add these environment variables to the intended deployment environment, then redeploy. Keep the Stripe secret only in the server environment. Never paste it into a chat, a Git commit or a public browser variable.
 
 | Name | Value |
 | --- | --- |

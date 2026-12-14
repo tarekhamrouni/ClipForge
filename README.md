@@ -1,4 +1,4 @@
-# ClipForge
+# CutFlint
 
 Local-first short-form video editing for desktop Chrome. Import media, generate timed words with Whisper, edit a multi-track sequence and download a composited MP4 or WebM. Free editing includes manual captions and watermarked exports. A $10 USD monthly subscription or [complimentary Premium grant](BILLING.md#complimentary-premium-by-email) unlocks on-device auto captions and watermark-free exports. See [account and billing setup](BILLING.md).
 
@@ -31,7 +31,7 @@ Space plays or pauses. S splits at the playhead. Delete removes a clip. Left and
 
 ## Storage and privacy
 
-Project snapshots and original files live in IndexedDB. Autosave waits 350 ms after an edit. Refresh resumes the current project in that tab. Closing the tab, a crash before autosave, private browsing, quota eviction or clearing site data can lose changes or projects. Use My projects → Back up project to download a .clipforge archive containing the originals and edit metadata. Import project creates a separate copy. Treat archives as private media. Use trusted archives only. Avoid editing the same project in two tabs.
+Project snapshots and original files live in IndexedDB. Autosave waits 350 ms after an edit. Refresh resumes the current project in that tab. Closing the tab, a crash before autosave, private browsing, quota eviction or clearing site data can lose changes or projects. Use My projects → Back up project to download a .cutflint archive containing the originals and edit metadata. Import project creates a separate copy. Treat archives as private media. Use trusted archives only. Avoid editing the same project in two tabs.
 
 ## Verification
 
@@ -49,7 +49,7 @@ For a production bundle browser test in PowerShell, run `$env:PRODUCTION='1'; np
 
 ## Deploy on Cloudflare Pages
 
-Connect the ClipForge GitHub repository to Pages, production branch `main`, root directory, build command `npm run build`, output `dist`. Use Node 24 as specified in .node-version. The root `functions` directory and `wrangler.jsonc` are required for billing and account deletion. Uploading only the static directory does not install these APIs. Only /api/* invokes Pages Functions. The build splits the packaged Whisper decoder into two static assets to respect the 25 MiB limit.
+Connect the existing GitHub repository to Pages, production branch `main`, root directory, build command `npm run build`, output `dist`. Use Node 24 as specified in .node-version. The root `functions` directory and `wrangler.jsonc` are required for billing and account deletion. Uploading only the static directory does not install these APIs. Only /api/* invokes Pages Functions. The build splits the packaged Whisper decoder into two static assets to respect the 25 MiB limit.
 
 Add encrypted Production secrets `STRIPE_SECRET_KEY` and `SUPABASE_SECRET_KEY` in the Cloudflare Pages project settings, then redeploy. Keep secrets out of the repository, browser and Preview. The existing public Supabase configuration and Stripe price, product and portal IDs are built in. Production redirects to the requesting site unless APP_URL is set. Do not copy a Vercel return URL. Preview billing and account deletion are disabled.
 
@@ -65,7 +65,7 @@ Import the GitHub repository with the repository root as the project directory. 
 
 Use npm ci, npm run setup and npm run build. Serve the entire dist directory at the origin root over HTTPS with standard JS, WASM and video MIME types and support for byte-range requests. Avoid rewriting missing model requests to index.html. Use long-lived cache headers for hashed assets, revalidate index.html and unversioned model paths. Static hosting alone supports free editing. Paid features require the Vercel billing endpoint. No media upload endpoint is involved.
 
-Optional Docker setup builds the same static app. Internet access is required during build. Run `docker build -t clipforge .` then `docker run --rm -p 127.0.0.1:8080:80 clipforge`. Open http://127.0.0.1:8080. Docker is optional and the image has not been exercised on this workstation.
+Optional Docker setup builds the same static app. Internet access is required during build. Run `docker build -t cutflint .` then `docker run --rm -p 127.0.0.1:8080:80 cutflint`. Open http://127.0.0.1:8080. Docker is optional and the image has not been exercised on this workstation.
 
 ## Practical limits
 

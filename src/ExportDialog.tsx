@@ -44,7 +44,7 @@ export function ExportDialog({ p, close }: { p: Project; close: () => void }) {
             "Premium · No watermark"
           ) : (
             <>
-              Free · ClipForge watermark{" "}
+              Free · CutFlint watermark{" "}
               <button
                 type="button"
                 className="upgrade"

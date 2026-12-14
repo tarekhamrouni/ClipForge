@@ -159,8 +159,8 @@ import { AccountButton, upgrade, usePlan, showAccount } from "./account";
 import { PolicyLinks } from "./Info";
 const faq = [
   [
-    "Is ClipForge free to use?",
-    "Yes. Edit and export for free with a ClipForge watermark. Premium costs $10 USD a month and includes automatic captions and watermark-free exports.",
+    "Is CutFlint free to use?",
+    "Yes. Edit and export for free with a CutFlint watermark. Premium costs $10 USD a month and includes automatic captions and watermark-free exports.",
   ],
   [
     "Which files can I import?",
@@ -312,14 +312,14 @@ export default function Home({
             <h2>Start free.</h2>
             <p>
               Cut clips, layer music and text, and import subtitles without an account. Free exports include a
-              ClipForge watermark.
+              CutFlint watermark.
             </p>
             <button type="button" onClick={start}>
               Edit for free
             </button>
           </div>
           <div className="offer">
-            <h3>ClipForge Premium</h3>
+            <h3>CutFlint Premium</h3>
             <strong>
               $10 <small>USD / month</small>
             </strong>

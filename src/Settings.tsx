@@ -152,7 +152,7 @@ function Billing(p: Props) {
             <div className="row spread wrap">
               <h2 className="row">
                 <Crown size={19} />
-                {sub ? "ClipForge Premium" : p.manual ? "No paid subscription" : "ClipForge Free"}
+                {sub ? "CutFlint Premium" : p.manual ? "No paid subscription" : "CutFlint Free"}
               </h2>
               {label && <span className="cf-badge">{label}</span>}
             </div>
@@ -320,7 +320,7 @@ export function Settings(p: Props) {
           <ThemeButton />
           <button type="button" className="quiet" disabled={p.busy} onClick={() => p.go(null)}>
             <ArrowLeft size={16} />
-            Back to ClipForge
+            Back to CutFlint
           </button>
         </div>
         <fieldset disabled={p.busy}>
@@ -390,8 +390,8 @@ export function Settings(p: Props) {
                         : p.checking
                           ? "Checking membership…"
                           : p.premium
-                            ? "ClipForge Premium"
-                            : "ClipForge Free"}
+                            ? "CutFlint Premium"
+                            : "CutFlint Free"}
                     </h2>
                     <p>View your plan, payments and invoices.</p>
                   </div>

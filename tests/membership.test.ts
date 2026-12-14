@@ -175,7 +175,7 @@ test("Cloudflare checkout uses the USD monthly plan and returns to Pages on succ
     cancel_url: origin + "/?billing=cancel",
   });
 });
-test("production checkout uses the configured ClipForge product and Vercel domain", async () => {
+test("production checkout uses the configured CutFlint product and Vercel domain", async () => {
   services(null, false);
   vi.stubEnv("VERCEL_ENV", "production");
   vi.stubEnv("STRIPE_SECRET_KEY", "sk_live_fixture");

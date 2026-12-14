@@ -128,7 +128,10 @@ test("project backup restores media, captions, and edits independently", async (
   const downloading = page.waitForEvent("download");
   await click("Back up project");
   const path = info.outputPath("archive.clipforge");
-  await (await downloading).saveAs(path);
+  const backup = await downloading;
+  expect(backup.suggestedFilename()).toMatch(/\.cutflint$/);
+  // Reopen under the old extension to exercise compatibility.
+  await backup.saveAs(path);
   await page.getByLabel("Import project").setInputFiles(path);
   await expect(page.locator(".projects article")).toHaveCount(2);
   page.on("dialog", (d) => d.accept());

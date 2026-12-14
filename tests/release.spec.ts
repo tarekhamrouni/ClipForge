@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 test("logo returns home from the footer, editor, projects and information pages", async ({ page }) => {
-  const logo = page.getByRole("link", { name: "ClipForge home", exact: true });
+  const logo = page.getByRole("link", { name: "CutFlint home", exact: true });
   const home = async () => {
     await expect(page).toHaveURL("/");
     await expect(page.getByText("Try sample project")).toBeVisible();
@@ -49,7 +49,7 @@ test("support, policies, contact and navigation fit desktop and phone", async ({
   await page.getByLabel("Support topic").selectOption("Refund or withdrawal");
   await expect(page.getByText("Compose email")).toHaveAttribute(
     "href",
-    /^mailto:tarek\.hamrouni@outlook\.com\?subject=ClipForge.*Refund/,
+    /^mailto:tarek\.hamrouni@outlook\.com\?subject=CutFlint.*Refund/,
   );
   await page.screenshot({ path: info.outputPath("support.png") });
   for (const width of [375, 1280]) {

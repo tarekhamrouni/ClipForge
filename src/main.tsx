@@ -103,7 +103,7 @@ function App() {
                   type="file"
                   hidden
                   aria-label="Import project"
-                  accept=".clipforge"
+                  accept=".cutflint,.clipforge"
                   onChange={(e) => {
                     const f = e.target.files?.[0];
                     e.target.value = "";
@@ -141,7 +141,7 @@ function App() {
                   <Icon
                     icon={Download}
                     label="Back up project"
-                    action={() => void run(async () => download(await archive(p), p.name + ".clipforge"))}
+                    action={() => void run(async () => download(await archive(p), p.name + ".cutflint"))}
                   />
                   <Icon
                     icon={Pencil}
@@ -183,7 +183,7 @@ function App() {
         </main>
       )}
       <AccountDialog />
-      {busy && <div className="loading">Opening ClipForge…</div>}
+      {busy && <div className="loading">Opening CutFlint…</div>}
       {error && (
         <button type="button" className="toast" onClick={() => fail("")}>
           {error} ×

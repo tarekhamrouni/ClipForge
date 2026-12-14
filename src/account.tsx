@@ -108,7 +108,7 @@ const titles = {
   forgot: "Reset password",
   reset: "Choose a new password",
   account: "Your account",
-  plans: "ClipForge Premium",
+  plans: "CutFlint Premium",
 };
 export function AccountDialog() {
   const { view, session, premium, manual, expiresAt, manage, checking, issue } = usePlan();
@@ -318,7 +318,7 @@ export function AccountDialog() {
                   $10 <small>USD / month</small>
                 </strong>
               )}
-              <p>Generate word-by-word AI captions and export videos without the ClipForge watermark.</p>
+              <p>Generate word-by-word AI captions and export videos without the CutFlint watermark.</p>
               <small>
                 {manual
                   ? manage

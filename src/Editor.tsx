@@ -281,7 +281,7 @@ export default function Editor({ leave }: { leave: () => void }) {
                 key={v}
                 draggable
                 onDragStart={(e) => {
-                  e.dataTransfer.setData("application/x-clipforge-effect", v);
+                  e.dataTransfer.setData("application/x-cutflint-effect", v);
                   e.dataTransfer.effectAllowed = "copy";
                 }}
                 onClick={() => timedEffect(v)}
@@ -359,7 +359,7 @@ export default function Editor({ leave }: { leave: () => void }) {
                   draggable
                   onDragStart={(e) => {
                     e.dataTransfer.clearData();
-                    e.dataTransfer.setData("application/x-clipforge-asset", a.id);
+                    e.dataTransfer.setData("application/x-cutflint-asset", a.id);
                     e.dataTransfer.effectAllowed = "copy";
                   }}
                   onClick={() => insert(a.id)}
@@ -393,15 +393,15 @@ export default function Editor({ leave }: { leave: () => void }) {
   return (
     <div
       role="application"
-      aria-label="ClipForge editor"
+      aria-label="CutFlint editor"
       className={"editor" + (compact ? " compact" : "") + (stacked ? " stacked" : "")}
       style={{ gridTemplateRows: rows }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
         if (
-          !e.dataTransfer.getData("application/x-clipforge-asset") &&
-          !e.dataTransfer.getData("application/x-clipforge-effect") &&
+          !e.dataTransfer.getData("application/x-cutflint-asset") &&
+          !e.dataTransfer.getData("application/x-cutflint-effect") &&
           e.dataTransfer.files.length
         )
           void upload(Array.from(e.dataTransfer.files));

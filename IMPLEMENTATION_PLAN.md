@@ -1,4 +1,4 @@
-# ClipForge implementation plan
+# CutFlint implementation plan
 Inspection found an empty workspace, Node 26, Chrome and native FFmpeg. Use strict TypeScript, Vite and React for a static, account-free application. No server routes are needed. IndexedDB stores media separately from immutable project snapshots. Integer milliseconds anchor source in/out and project placement. Derive captions from source time across every edit. Reuse canvas compositing with timeline-derived animation for playback and frame-stepped WebCodecs export via Mediabunny. Decode PCM once for mixing, waveforms and silence analysis. Run multilingual Whisper in a browser worker. FFmpeg prepares sample media and independently verifies encoded outputs.
  
 Risks and mitigations

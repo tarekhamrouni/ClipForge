@@ -329,8 +329,8 @@ export function Timeline({
           const x =
             e.clientX - e.currentTarget.getBoundingClientRect().left + e.currentTarget.scrollLeft - 122;
           const at = Math.max(0, Math.round(x / px));
-          const asset = e.dataTransfer.getData("application/x-clipforge-asset");
-          const name = e.dataTransfer.getData("application/x-clipforge-effect");
+          const asset = e.dataTransfer.getData("application/x-cutflint-asset");
+          const name = e.dataTransfer.getData("application/x-cutflint-effect");
           if (asset) drop(asset, lane, at);
           else if (name) effect(name, at, lane);
           else if (e.dataTransfer.files.length) files(Array.from(e.dataTransfer.files), lane, at);
