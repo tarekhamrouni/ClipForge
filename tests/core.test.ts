@@ -86,10 +86,10 @@ test("only the owner's active monthly CutFlint subscription qualifies", () => {
 });
 test("free encoding caps both formats without changing Premium or lower settings", () => {
   for (const format of ["MP4", "WebM"]) {
-    const high = { ...settings, format, resolution: 2160, fps: 60 };
+    const high = { ...settings, format, resolution: 2160, fps: 60, video: 80 };
     const low = { ...settings, format, resolution: 360, fps: 24 };
-    expect(exportOptions(high, false)).toEqual({ ...high, resolution: 480, fps: 30 });
-    expect(exportOptions(high, true)).toMatchObject({ resolution: 2160, fps: 60 });
+    expect(exportOptions(high, false)).toEqual({ ...high, resolution: 480, fps: 30, video: 4 });
+    expect(exportOptions(high, true)).toMatchObject({ resolution: 2160, fps: 60, video: 60 });
     expect(exportOptions(low, false)).toEqual(low);
   }
 });

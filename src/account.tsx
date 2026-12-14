@@ -18,6 +18,7 @@ const initial = { manual: false, expiresAt: null, premium: false, manage: false,
 export const usePlan = create<{
   session: Session | null;
   view: View;
+  afterLogin?: () => void;
   premium: boolean;
   manual: boolean;
   expiresAt: string | null;
@@ -31,7 +32,7 @@ export function showAccount(view: View) {
   if (view === "account" || view === "billing") url.searchParams.set("settings", view);
   else if (!view) url.searchParams.delete("settings");
   if (url.href !== location.href) history.replaceState(history.state, "", url);
-  usePlan.setState({ view });
+  usePlan.setState(view ? { view } : { view, afterLogin: undefined });
 }
 export function upgrade() {
   showAccount("plans");
@@ -141,7 +142,13 @@ export function AccountDialog() {
         usePlan.setState(initial);
       }
       usePlan.setState({ session: next });
-      if (event === "PASSWORD_RECOVERY") showAccount("reset");
+      if (event === "PASSWORD_RECOVERY") {
+        usePlan.setState({ afterLogin: undefined });
+        showAccount("reset");
+      } else if (next && prev.afterLogin) {
+        showAccount(null);
+        prev.afterLogin();
+      }
       else if (event === "SIGNED_IN" && ["login", "signup"].includes(prev.view || ""))
         showAccount(
           new URLSearchParams(location.search).get("settings") === "account" ? "account" : "billing",
@@ -176,6 +183,7 @@ export function AccountDialog() {
   }, [manual, expiresAt]);
   if (!view) return null;
   const mode = view;
+  const editing = !!usePlan.getState().afterLogin;
   function go(v: View) {
     notify("");
     showAccount(v);
@@ -219,11 +227,13 @@ export function AccountDialog() {
         return;
       }
       usePlan.setState({ session: data.session });
+      if (editing) return;
       go("billing");
       notify("Account created. You are signed in.");
     } else {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
+      if (editing) return;
       go(new URLSearchParams(location.search).get("settings") === "account" ? "account" : "billing");
     }
   }
@@ -319,7 +329,7 @@ export function AccountDialog() {
                   {manage ? "Monthly subscription" : <>{monthlyPrice} <small>USD / month</small></>}
                 </strong>
               )}
-              <p>Generate word-by-word AI captions and export up to 4K at 60 fps without a watermark.</p>
+              <p>Generate word-by-word AI captions and export up to 4K at 60 fps and 60 Mbps without a watermark.</p>
               <small>
                 {manual
                   ? manage
@@ -385,6 +395,9 @@ export function AccountDialog() {
               void run(() => submit(form));
             }}
           >
+            {editing && (view === "login" || view === "signup") && (
+              <p>Sign in or create a free account to edit. No payment required.</p>
+            )}
             {view !== "reset" && (
               <label>
                 Email address

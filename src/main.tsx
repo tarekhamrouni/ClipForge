@@ -6,7 +6,7 @@ import "@fontsource-variable/inter";
 import "@fontsource/anton/latin-400.css";
 import "./style.css";
 import "./billing.css";
-import { AccountDialog, AccountButton, UpgradeButton, showAccount } from "./account";
+import { AccountDialog, AccountButton, UpgradeButton, showAccount, usePlan } from "./account";
 import { HomeNavigation, Icon, Logo } from "./ui";
 import { project, state, type Style, type Project, set } from "./model";
 import { archive, unpack, demo, list, removeProject, restore, save } from "./storage";
@@ -33,9 +33,12 @@ function App() {
   const open = useCallback(
     (p?: Project, s?: Style) => {
       void run(async () => {
+        const owner = usePlan.getState().session?.user.id;
+        if (!owner) return;
         if (p) await restore(p);
         const next = p ?? (s ? { ...(await demo()), style: s } : project());
         await save(next);
+        if (owner !== usePlan.getState().session?.user.id) return;
         state().open(next);
         if (s) set({ t: 920 });
         sessionStorage.setItem("current", next.id);
@@ -44,6 +47,23 @@ function App() {
     },
     [run],
   );
+  useEffect(() => usePlan.subscribe((next, prev) => {
+    if (!prev.session || prev.session.user.id === next.session?.user.id) return;
+    if (sessionStorage.getItem("current") === state().p.id) {
+      set({ playing: false });
+      void save(state().p).catch((e) => fail(String(e)));
+      release();
+    }
+    sessionStorage.removeItem("current");
+    projects([]);
+    go("home");
+  }), []);
+  const user = usePlan((s) => s.session?.user.id);
+  function enter(action: () => void) {
+    if (usePlan.getState().session) return action();
+    usePlan.setState({ afterLogin: action });
+    showAccount("signup");
+  }
   function dashboard() {
     sessionStorage.removeItem("current");
     set({ playing: false });
@@ -67,23 +87,27 @@ function App() {
     });
   }
   useEffect(() => {
+    if (!user) {
+      go("home");
+      return;
+    }
     const id = sessionStorage.getItem("current");
     if (id)
       void list()
         .then((rows) => {
           const p = rows.find((p) => p.id === id);
-          if (p) open(p);
+          if (p && usePlan.getState().session?.user.id === user) open(p);
         })
         .catch((e) => fail(String(e)));
-  }, [open]);
+  }, [open, user]);
   return (
     <HomeNavigation.Provider value={home}>
-      {page === "editor" ? (
+      {user && page === "editor" ? (
         <Suspense fallback={<div className="toast">Loading editor…</div>}>
           <Editor leave={dashboard} />
         </Suspense>
-      ) : page === "home" ? (
-        <Home start={() => open()} sample={(s) => open(undefined, s)} projects={dashboard} />
+      ) : !user || page === "home" ? (
+        <Home start={() => enter(() => open())} sample={(s) => enter(() => open(undefined, s))} projects={() => enter(dashboard)} />
       ) : (
         <main className="dashboard">
           <header className="row">

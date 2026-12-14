@@ -1,9 +1,11 @@
+import { enterEditor } from "./editorAccount";
 import { test, expect } from "@playwright/test";
 test("library drags preserve video, timed effects and layers survive a reload", async ({ page }, info) => {
   test.setTimeout(40000);
   await page.goto("/");
   const click = (name: string) => page.getByRole("button", { name, exact: true }).click({ timeout: 5000 });
   await click("Start editing — Free");
+  await enterEditor(page, true);
   await expect(page.locator(".emptyTimeline")).toBeVisible();
   await expect(page.locator(".lane")).toHaveCount(0);
   await page.getByLabel("Media files").setInputFiles("public/Summit.mp4");
@@ -59,6 +61,7 @@ test("library drags preserve video, timed effects and layers survive a reload", 
 test("portrait thumbnails have black margins and blur stays within its strip", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Start editing — Free" }).click();
+  await enterEditor(page);
   const png = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 180;

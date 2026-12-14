@@ -1,3 +1,4 @@
+import { enterEditor } from "./editorAccount";
 import { test, expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 test("landing and sample", async ({ page }, info) => {
@@ -8,6 +9,7 @@ test("landing and sample", async ({ page }, info) => {
   await page.screenshot({ path: info.outputPath("mobile.png") });
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.getByText("Try sample project").click();
+  await enterEditor(page, true);
   await page.getByRole("button", { name: "Captions", exact: true }).click();
   await page.waitForTimeout(600);
   await page.screenshot({ path: info.outputPath("sample.png") });
@@ -21,6 +23,7 @@ test("real import trim split captions render download and reopen", async ({ page
   await page.goto("/");
   const click = (name: string) => page.getByRole("button", { name, exact: true }).click({ timeout: 10000 });
   await click("Start editing — Free");
+  await enterEditor(page);
   await page.getByLabel("Media files").setInputFiles("public/Summit.mp4");
   await expect(page.locator(".strip")).toHaveCount(1);
   await click("Captions");
@@ -42,8 +45,8 @@ test("real import trim split captions render download and reopen", async ({ page
   await expect(page.locator(".strip")).toHaveCount(2);
   await click("Export video");
   await expect(page.getByLabel("Short edge")).toHaveValue("480");
-  await expect(page.getByLabel("Short edge").locator("option")).toHaveText(["480"]);
-  await expect(page.getByLabel("Frame rate").locator("option")).toHaveText(["24", "25", "30"]);
+  await expect(page.getByLabel("Short edge").locator("option")).toHaveText(["480", "720 · Premium", "1080 · Premium", "1440 · Premium", "2160 · Premium"]);
+  await expect(page.getByLabel("Frame rate").locator("option")).toHaveText(["24", "25", "30", "60 · Premium"]);
   await click("Start export");
   await expect(page.getByText("Download video")).toBeVisible({ timeout: 60000 });
   const download = page.waitForEvent("download");
@@ -98,6 +101,7 @@ test("premium gate, remove silence, add title and export WebM", async ({ page },
   await page.goto("/");
   const click = (name: string) => page.getByRole("button", { name, exact: true }).click({ timeout: 15000 });
   await click("Start editing — Free");
+  await enterEditor(page);
   await page.getByLabel("Media files").setInputFiles("public/Summit.mp4");
   await expect(page.locator(".strip")).toHaveCount(1);
   await click("Captions");
@@ -135,6 +139,7 @@ test("project backup restores media, captions, and edits independently", async (
   await page.goto("/");
   const click = (name: string) => page.getByRole("button", { name, exact: true }).click({ timeout: 10000 });
   await click("Try sample project");
+  await enterEditor(page);
   await click("Overlays");
   await click("+ Circle");
   await click("Projects");
@@ -165,6 +170,7 @@ test("resize workspace and navigate account screens", async ({ page }) => {
   await click("Forgot password?");
   await click("Close");
   await click("Try sample project");
+  await enterEditor(page);
   const handle = page.getByRole("separator", { name: "Resize timeline" });
   const box = (await handle.boundingBox())!;
   const original = Number(await handle.getAttribute("aria-valuenow"));
@@ -183,4 +189,34 @@ test("resize workspace and navigate account screens", async ({ page }) => {
   await click("Remove watermark");
   await click("Continue free");
   await expect(page.locator("dialog")).toHaveCount(0);
+});
+test("free account required for projects and premium settings prompt for upgrade", async ({ page }) => {
+  await page.goto("/");
+  const click = (name: string) => page.getByRole("button", { name, exact: true }).click({ timeout: 5000 });
+  await click("My projects");
+  await expect(page.locator(".dashboard")).toHaveCount(0);
+  await click("Close");
+  await click("Try sample project");
+  await enterEditor(page);
+  await click("Export video");
+  for (const [label, value] of [["Short edge", "720"], ["Frame rate", "60"], ["Quality", "High"]]) {
+    await page.getByLabel(label, { exact: true }).selectOption(value);
+    await expect(page.getByText("Upgrade to export")).toBeVisible();
+    await expect(page.getByText("Start export")).toHaveCount(0);
+    await click("Use free settings");
+  }
+  await page.getByLabel("Bitrate value").fill("5");
+  await click("Upgrade to export");
+  await expect(page.getByRole("dialog")).toContainText("$10");
+});
+test("premium can choose High and 60 fps", async ({ page }) => {
+  await page.goto("/");
+  await page.getByText("Try sample project").click();
+  await enterEditor(page, false, true);
+  await page.getByRole("button", { name: "Export video" }).click();
+  await page.getByLabel("Frame rate").selectOption("60");
+  await page.getByLabel("Quality", { exact: true }).selectOption("High");
+  await page.getByLabel("Short edge").selectOption("2160");
+  await expect(page.getByLabel("Bitrate value")).toHaveValue("16");
+  await expect(page.getByText("Start export")).toBeEnabled();
 });

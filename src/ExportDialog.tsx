@@ -5,16 +5,20 @@ import { type Project, duration } from "./model";
 import { download } from "./media";
 import { size } from "./render";
 import { usePlan, verify, upgrade } from "./account";
-import { settings, encode, freeLimits, exportOptions } from "./export";
+import { settings, encode, freeLimits, premiumLimits, exportOptions } from "./export";
 export function ExportDialog({ p, close }: { p: Project; close: () => void }) {
-  const [options, update] = useState(settings),
+  const { premium, checking } = usePlan();
+  const [o, update] = useState(() => exportOptions(settings, premium)),
     [guide, showGuide] = useState(false),
     [name, rename] = useState(p.name),
     [progress, tick] = useState(-1),
     [error, fail] = useState(""),
     [file, finish] = useState<Blob>();
-  const { premium, checking } = usePlan();
-  const o = exportOptions(options, premium);
+  const locked = !premium && (o.resolution > freeLimits.resolution || o.fps > freeLimits.fps || o.video > freeLimits.video);
+  function showUpgrade() {
+    close();
+    upgrade();
+  }
   const controller = useRef(new AbortController());
   useEffect(() => () => controller.current.abort(), []);
   const running = progress >= 0 && !file;
@@ -27,7 +31,7 @@ export function ExportDialog({ p, close }: { p: Project; close: () => void }) {
     fail("");
     try {
       const paid = await verify();
-      if (premium && !paid)
+      if ((premium || locked) && !paid)
         throw Error("Premium could not be verified. Check your subscription before exporting.");
       finish(await encode(p, o, controller.current.signal, tick, paid));
     } catch (e) {
@@ -45,14 +49,11 @@ export function ExportDialog({ p, close }: { p: Project; close: () => void }) {
             "Premium · No watermark"
           ) : (
             <>
-              Free · Up to 480p at 30 fps · Moving CutFlint watermark{" "}
+              Free · Up to 480p at 30 fps · 4 Mbps · Moving CutFlint watermark{" "}
               <button
                 type="button"
                 className="upgrade"
-                onClick={() => {
-                  close();
-                  upgrade();
-                }}
+                onClick={showUpgrade}
               >
                 Remove watermark
               </button>
@@ -75,23 +76,26 @@ export function ExportDialog({ p, close }: { p: Project; close: () => void }) {
           label="Short edge"
           items={Array.from(
             new Set([480, 720, 1080, 1440, 2160, ...(p.ratio === "Custom" ? [Math.min(p.w, p.h)] : [])]),
-          ).filter((n) => premium || n <= freeLimits.resolution).sort((a, b) => a - b)}
+          ).filter((n) => n <= premiumLimits.resolution).sort((a, b) => a - b)}
+          locked={(v) => !premium && +v > freeLimits.resolution}
           value={o.resolution}
           change={(v) => update({ ...o, resolution: +v })}
         />
         <Pick
           label="Frame rate"
-          items={[24, 25, 30, 60].filter((n) => premium || n <= freeLimits.fps)}
+          items={[24, 25, 30, 60]}
+          locked={(v) => !premium && +v > freeLimits.fps}
           value={o.fps}
           change={(v) => update({ ...o, fps: +v })}
         />
         <Pick
           label="Quality"
           items={["Compact", "Balanced", "High", "Custom"].filter(
-            (n) => n !== "Custom" || ![3, 6, 16].includes(o.video),
+            (n) => n !== "Custom" || ![2, 4, 16].includes(o.video),
           )}
-          value={({ 3: "Compact", 6: "Balanced", 16: "High" } as Record<number, string>)[o.video] || "Custom"}
-          change={(v) => update({ ...o, video: v === "High" ? 16 : v === "Balanced" ? 6 : 3 })}
+          locked={(v) => !premium && v === "High"}
+          value={({ 2: "Compact", 4: "Balanced", 16: "High" } as Record<number, string>)[o.video] || "Custom"}
+          change={(v) => update({ ...o, video: v === "High" ? 16 : v === "Balanced" ? 4 : 2 })}
         />
         <Num
           label="Bitrate"
@@ -108,7 +112,7 @@ export function ExportDialog({ p, close }: { p: Project; close: () => void }) {
             </button>
           }
           min={1}
-          max={60}
+          max={premiumLimits.video}
           value={o.video}
           change={(video) => update({ ...o, video })}
         />
@@ -126,8 +130,8 @@ export function ExportDialog({ p, close }: { p: Project; close: () => void }) {
             </thead>
             <tbody>
               <tr>
-                <td>5 Mbps</td>
-                <td>Smaller files</td>
+                <td>2–4 Mbps</td>
+                <td>480p · Free up to 4 Mbps</td>
               </tr>
               <tr>
                 <td>10 Mbps</td>
@@ -175,6 +179,12 @@ export function ExportDialog({ p, close }: { p: Project; close: () => void }) {
           <button type="button" className="wide" onClick={cancel}>
             Cancel · {Math.floor(progress * 100)}%
           </button>
+        </>
+      ) : locked ? (
+        <>
+          <p role="status">These settings require Premium. Free exports support up to 480p, 30 fps and 4 Mbps.</p>
+          <button type="button" className="primary wide" onClick={showUpgrade}>Upgrade to export</button>
+          <button type="button" className="wide" onClick={() => update(exportOptions(o, false))}>Use free settings</button>
         </>
       ) : (
         <button type="button" className="primary wide" disabled={checking} onClick={start}>

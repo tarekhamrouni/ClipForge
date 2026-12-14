@@ -1,9 +1,11 @@
+import { enterEditor } from "./editorAccount";
 import { expect, test } from "@playwright/test";
 
 test("workspace fits browser sizes without changing browser zoom", async ({ page }, info) => {
   await page.goto("/");
   const click = (name: string) => page.getByRole("button", { name, exact: true }).click({ timeout: 4000 });
   await click("Try sample project");
+  await enterEditor(page, true);
   await expect(page.locator(".strip").first()).toBeVisible();
   for (const [width, height] of [
     [1920, 920],

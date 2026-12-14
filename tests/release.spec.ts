@@ -1,3 +1,4 @@
+import { enterEditor } from "./editorAccount";
 import { test, expect } from "@playwright/test";
 test("logo returns home from the footer, editor, projects and information pages", async ({ page }) => {
   const logo = page.getByRole("link", { name: "CutFlint home", exact: true });
@@ -12,6 +13,7 @@ test("logo returns home from the footer, editor, projects and information pages"
   await logo.first().press("Enter");
   await home();
   await page.getByText("Try sample project").click();
+  await enterEditor(page, true);
   await page.getByLabel("Project name").fill("Logo navigation test");
   await logo.click();
   await home();

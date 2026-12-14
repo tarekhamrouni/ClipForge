@@ -11,12 +11,15 @@ import {
 import { type Project, duration } from "./model";
 import { render, size } from "./render";
 import { schedule } from "./audio";
-export const freeLimits = { resolution: 480, fps: 30 };
+export const freeLimits = { resolution: 480, fps: 30, video: 4 };
+export const premiumLimits = { resolution: 2160, fps: 60, video: 60 };
 export function exportOptions(options: typeof settings, premium: boolean) {
-  return premium ? options : {
+  const limits = premium ? premiumLimits : freeLimits;
+  return {
     ...options,
-    resolution: Math.min(options.resolution, freeLimits.resolution),
-    fps: Math.min(options.fps, freeLimits.fps),
+    resolution: Math.min(options.resolution, limits.resolution),
+    video: Math.min(options.video, limits.video),
+    fps: Math.min(options.fps, limits.fps),
   };
 }
 
@@ -51,7 +54,7 @@ export function watermark(canvas: HTMLCanvasElement, seconds: number) {
   ctx.fillText("CutFlint", 36, 30);
   ctx.restore();
 }
-export const settings = { format: "MP4", resolution: 720, fps: 30, video: 6, audio: 128 };
+export const settings = { format: "MP4", resolution: 720, fps: 30, video: 4, audio: 128 };
 export async function encode(
   p: Project,
   options: typeof settings,

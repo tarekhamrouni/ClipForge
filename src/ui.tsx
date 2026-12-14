@@ -129,9 +129,11 @@ export function Pick({
   items,
   value,
   change,
+  locked,
 }: {
   label: string;
   items: (number | string)[];
+  locked?: (item: string | number) => boolean;
   value: string | number;
   change: (v: string) => void;
 }) {
@@ -140,7 +142,7 @@ export function Pick({
       {label}
       <select aria-label={label} value={value} onChange={(e) => change(e.target.value)}>
         {items.map((i) => (
-          <option key={i}>{i}</option>
+          <option key={i} value={i}>{i}{locked?.(i) ? " · Premium" : ""}</option>
         ))}
       </select>
     </label>

@@ -1,3 +1,4 @@
+import { enterEditor } from "./editorAccount";
 import { expect, test } from "@playwright/test";
 
 test("system theme follows the device, manual choice persists across pages and the editor", async ({
@@ -39,6 +40,7 @@ test("system theme follows the device, manual choice persists across pages and t
   await theme("light");
   await page.goto("/");
   await page.getByText("Try sample project").click();
+  await enterEditor(page);
   await expect(page.locator(".strip").first()).toBeVisible();
   await page.screenshot({ path: info.outputPath("light-editor.png") });
   await choose("Dark");

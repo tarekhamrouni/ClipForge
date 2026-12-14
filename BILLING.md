@@ -1,6 +1,6 @@
 # Enable accounts and Premium on Cloudflare Pages or Vercel
 
-The free editor needs no account. Free exports have a moving CutFlint watermark and a maximum short edge of 480 pixels at up to 30 fps. Manual captions, subtitle import and all existing timeline tools remain available. Premium unlocks automatic speech transcription and clean exports for **USD 10 per month**.
+Editing requires a signed-in account. No payment is required for Free. Free exports have a moving CutFlint watermark and a maximum short edge of 480 pixels at up to 30 fps and 4 Mbps. Manual captions, subtitle import and all existing timeline tools remain available. Premium unlocks automatic speech transcription and clean exports for **USD 10 per month**.
 
 ## Stripe Tax for new subscriptions
 
@@ -56,7 +56,7 @@ Open `/?settings=account` to update the display name or password and `/?settings
 
 ## 4. Verify before launch
 
-1. Open a private window. Export a free clip and check the watermark. Try automatic captions and choose Create account.
+1. Open a private window and sign in to a free account. Export a free clip and check the watermark. Try automatic captions and choose Create account.
 2. Check that signup immediately opens the signed-in account without an email link. Reload, select Upgrade and verify that Stripe shows USD 10 per month. Complete checkout in test mode. Test the cancel path separately.
 3. On return, confirm the account shows Premium. Generate captions, export another clip and confirm that it has no watermark.
 4. Use Manage subscription to cancel. A subscription scheduled to end stays active through the paid period. Once inactive, the next membership check should restore the free plan. Test password recovery and sign-out.

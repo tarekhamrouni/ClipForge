@@ -161,7 +161,7 @@ import { PolicyLinks } from "./Info";
 const faq: [string, React.ReactNode][] = [
   [
     "Is CutFlint free to use?",
-    <>Yes. Edit and export for free up to 480p at 30 fps with a moving CutFlint watermark. Premium costs {monthlyPrice} USD a month and includes automatic captions and watermark-free exports.</>,
+    <>Yes. Create a free account to edit and export up to 480p at 30 fps and 4 Mbps with a moving CutFlint watermark. Premium costs {monthlyPrice} USD a month and includes automatic captions and watermark-free exports.</>,
   ],
   [
     "Which files can I import?",
@@ -255,7 +255,7 @@ export default function Home({
           </h1>
           <p>
             Edit videos, generate animated captions, and cut silent moments. <br />
-            Create polished shorts right in your browser.
+            Create a free account to start editing. No card required.
           </p>
           <div className="row actions">
             <button type="button" className="primary" onClick={start}>
@@ -312,7 +312,7 @@ export default function Home({
             <div className="kicker">Pricing</div>
             <h2>Start free.</h2>
             <p>
-              Cut clips, layer music and text, and import subtitles without an account. Export up to 480p at 30 fps
+              Cut clips, layer music and text, and import subtitles with a free account. Export up to 480p at 30 fps and 4 Mbps
               with a moving CutFlint watermark.
             </p>
             <button type="button" onClick={start}>
@@ -325,7 +325,7 @@ export default function Home({
               {monthlyPrice} <small>USD / month</small>
             </strong>
             <p>
-              Everything in Free, plus automatic AI captions and watermark-free exports up to 4K at 60 fps. Cancel anytime.
+              Everything in Free, plus automatic AI captions and watermark-free exports up to 4K at 60 fps and 60 Mbps. Cancel anytime.
             </p>
             <button
               type="button"
