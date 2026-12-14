@@ -11,7 +11,7 @@ import {
 import { type Project, duration } from "./model";
 import { render, size } from "./render";
 import { schedule } from "./audio";
-export const freeLimits = { resolution: 480, fps: 30, video: 10 };
+export const freeLimits = { resolution: 720, fps: 30, video: 10 };
 export const premiumLimits = { resolution: 2160, fps: 60, video: 60 };
 export function exportOptions(options: typeof settings, premium: boolean) {
   const limits = premium ? premiumLimits : freeLimits;

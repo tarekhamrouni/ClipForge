@@ -44,8 +44,9 @@ test("real import trim split captions render download and reopen", async ({ page
   await click("Split");
   await expect(page.locator(".strip")).toHaveCount(2);
   await click("Export video");
-  await expect(page.getByLabel("Short edge")).toHaveValue("480");
-  await expect(page.getByLabel("Short edge").locator("option")).toHaveText(["480", "720 · Premium", "1080 · Premium", "1440 · Premium", "2160 · Premium"]);
+  await expect(page.getByLabel("Short edge")).toHaveValue("720");
+  await page.getByLabel("Short edge").selectOption("480");
+  await expect(page.getByLabel("Short edge").locator("option")).toHaveText(["480", "720", "1080 · Premium", "1440 · Premium", "2160 · Premium"]);
   await expect(page.getByLabel("Frame rate").locator("option")).toHaveText(["24", "25", "30", "60 · Premium"]);
   await click("Start export");
   await expect(page.getByText("Download video")).toBeVisible({ timeout: 60000 });
@@ -118,7 +119,7 @@ test("premium gate, remove silence, add title and export WebM", async ({ page },
   await page.getByLabel("Ratio", { exact: true }).selectOption("1:1");
   await click("Export video");
   await page.getByLabel("Format").selectOption("WebM");
-  await page.getByLabel("Short edge").selectOption("480");
+  await page.getByLabel("Short edge").selectOption("720");
   await click("Start export");
   await expect(page.getByText("Download video")).toBeVisible({ timeout: 60000 });
   const download = page.waitForEvent("download");
@@ -130,8 +131,8 @@ test("premium gate, remove silence, add title and export WebM", async ({ page },
       encoding: "utf8",
     }),
   );
-  expect(streams[0].height).toBe(480);
-  expect(streams[0].width).toBe(480);
+  expect(streams[0].height).toBe(720);
+  expect(streams[0].width).toBe(720);
   expect(streams[1].codec_name).toBe("opus");
   expect(+format.duration).toBeLessThan(8);
 });
@@ -199,7 +200,7 @@ test("free account required for projects and premium settings prompt for upgrade
   await click("Try sample project");
   await enterEditor(page);
   await click("Export video");
-  for (const [label, value] of [["Short edge", "720"], ["Frame rate", "60"], ["Quality", "High"]]) {
+  for (const [label, value] of [["Short edge", "1080"], ["Frame rate", "60"], ["Quality", "High"]]) {
     await page.getByLabel(label, { exact: true }).selectOption(value);
     await expect(page.getByText("Upgrade to export")).toBeVisible();
     await expect(page.getByText("Start export")).toHaveCount(0);

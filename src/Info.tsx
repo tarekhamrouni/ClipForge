@@ -219,7 +219,7 @@ function Terms() {
       </p>
       <h2>Free and Premium</h2>
       <p>
-        Editing requires a free account. Free exports are limited to 480p, 30 fps and 10 Mbps and include a moving watermark. Premium adds automatic captions and watermark-free exports up to 4K, 60 fps and 60 Mbps. A paid
+        Editing requires a free account. Free exports are limited to 720p, 30 fps and 10 Mbps and include a moving watermark. Premium adds automatic captions and watermark-free exports up to 4K, 60 fps and 60 Mbps. A paid
         subscription for new customers costs US {monthlyPrice} per month and renews automatically until canceled. Check the final currency,
         taxes and total in Stripe before subscribing. Complimentary access does not cancel a separate paid
         subscription.
