@@ -1231,8 +1231,8 @@ input::-webkit-inner-spin-button {
   background: #854332;
 }
 .strip.chosen {
-  border-color: var(--ink);
-  box-shadow: inset 0 0 0 1px white;
+  border-color: #ff812d;
+  box-shadow: inset 0 0 0 1px #fff, 0 0 0 1px var(--accent);
   z-index: 1;
 }
 .strip:active {
@@ -1508,4 +1508,17 @@ select option { color: var(--ink); background: var(--panel); }
   .home header nav { width: 96vw; }
   .home header nav > .row { gap: 1px; }
   .home header nav button.quiet { padding-inline: 4px; }
+}
+.shortcutKeys > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.shortcutKeys dd { margin: 0; text-align: right; }
+.shortcutKeys kbd { color: var(--accent); font-weight: 600; }
+@media (max-width: 580px) {
+  .bar .shortcutHelp { display: none; }
 }

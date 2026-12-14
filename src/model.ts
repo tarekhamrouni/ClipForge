@@ -212,7 +212,8 @@ type Store = {
   p: Project;
   past: Project[];
   future: Project[];
-  selected: string;
+  // Selection order is transient. The last clip drives the inspector.
+  selection: string[];
   t: number;
   playing: boolean;
   open: (p: Project) => void;
@@ -220,13 +221,18 @@ type Store = {
   undo: () => void;
   redo: () => void;
 };
+function retained(p: Project, ids: string[]) {
+  if (!ids.length) return ids;
+  const available = new Set(p.clips.filter((c) => !p.tracks[c.lane].locked).map((c) => c.id));
+  return ids.every((id) => available.has(id)) ? ids : ids.filter((id) => available.has(id));
+}
 let key = "",
   last = 0;
 export const useEditor = create<Store>((set) => ({
   p: project(),
   past: [],
   future: [],
-  selected: "",
+  selection: [],
   t: 0,
   playing: false,
   open: (p) => {
@@ -235,7 +241,7 @@ export const useEditor = create<Store>((set) => ({
       p: syncTracks({ ...p }),
       past: [],
       future: [],
-      selected: p.clips[0]?.id || "",
+      selection: retained(p, p.clips.slice(0, 1).map((clip) => clip.id)),
       t: 0,
       playing: false,
     });
@@ -243,12 +249,13 @@ export const useEditor = create<Store>((set) => ({
   edit: (patch, group = "") =>
     set((s) => {
       const now = Date.now(),
-        join = group && group === key && now - last < 400;
+        join = group && group === key && (group.startsWith("drag:") || now - last < 400);
       key = group;
       last = now;
       const p = syncTracks({ ...s.p, ...patch, modified: now });
       return {
         p,
+        selection: retained(p, s.selection),
         past: join ? s.past : [...s.past.slice(-59), s.p],
         future: [],
         t: Math.min(duration(p), s.t),
@@ -261,6 +268,7 @@ export const useEditor = create<Store>((set) => ({
       return p
         ? {
             p,
+            selection: retained(p, s.selection),
             past: s.past.slice(0, -1),
             future: [s.p, ...s.future],
             playing: false,
@@ -275,6 +283,7 @@ export const useEditor = create<Store>((set) => ({
       return p
         ? {
             p,
+            selection: retained(p, s.selection),
             past: [...s.past, s.p],
             future: s.future.slice(1),
             playing: false,

@@ -27,6 +27,8 @@ Setup copies the ONNX WebAssembly runtime and downloads approximately 44 MB of [
 
 Drag the horizontal divider above the timeline to see more tracks. Drag either side divider to change the tools and properties widths. Double-click to reset. Focus a divider and press arrow keys for fine control. Layout preferences persist on this device.
 
+Ctrl-click (Cmd-click on Mac) toggles individual segments. Shift-click selects a range on the same layer. Drag a selected segment to move the group. Ctrl+A selects unlocked clips, Ctrl+D duplicates, Shift+Delete ripple deletes, and Escape clears selection. Press ? for the shortcut guide.
+
 Space plays or pauses. S splits at the playhead. Delete removes a clip. Left and right step at 30 fps. Ctrl or Cmd with Z undoes, Shift+Z redoes, and S saves. The ripple delete button closes the gap on that lane.
 
 ## Storage and privacy

@@ -133,7 +133,7 @@ export function Properties({ c, captions }: { c?: Clip; captions: boolean }) {
             className="wide"
             onClick={() => {
               state().edit({ clips: p.clips.filter((v) => v.id !== c.id) });
-              set({ selected: "" });
+              set({ selection: [] });
             }}
           >
             Remove effect
@@ -274,7 +274,7 @@ export function Properties({ c, captions }: { c?: Clip; captions: boolean }) {
                       tracks,
                       clips: [...p.clips.map((v) => (v === c ? { ...c, mute: true } : v)), next],
                     });
-                    set({ selected: next.id });
+                    set({ selection: [next.id] });
                   }}
                 >
                   Detach audio
@@ -329,7 +329,7 @@ export function SilencePanel({ c }: { c: Clip }) {
         onClick={() => {
           const parts = cut(c, approved);
           state().edit(replace(state().p, c, parts, true));
-          set({ selected: parts[0]?.id || "", playing: false });
+          set({ selection: parts.length ? [parts[0].id] : [], playing: false });
         }}
       >
         Remove {approved.length} pauses

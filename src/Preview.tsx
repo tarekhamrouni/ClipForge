@@ -94,7 +94,7 @@ export function Preview({
     const layer =
       target ??
       p.clips.filter((v) => visual(p, v) && t >= v.start && t < end(v)).sort((a, b) => paintOrder(p, b, a))[0];
-    if (!captions && layer) set({ selected: layer.id });
+    if (!captions && layer) set({ selection: [layer.id] });
     function update(v: PointerEvent) {
       const dx = ((v.clientX - e.clientX) / rect.width) * 100,
         dy = ((v.clientY - e.clientY) / rect.height) * 100;

@@ -15,6 +15,7 @@ import {
   Plus,
   Combine,
   ListPlus,
+  Keyboard,
 } from "lucide-react";
 import {
   type Clip,
@@ -27,23 +28,22 @@ import {
   local,
   move,
   patchClip,
-  replace,
   seek,
   set,
-  split,
   state,
   time,
   toggle,
   trim,
   useEditor,
 } from "./model";
+import { selectClip, editSelection } from "./selection";
 import { uid } from "./media";
-import { Icon } from "./ui";
+import { Icon, Modal } from "./ui";
 export function operation(action: string) {
-  const { p, selected, t, edit } = state(),
-    c = p.clips.find((v) => v.id === selected);
-  if (!c || p.tracks[c.lane].locked) return;
+  const { p, selection, t, edit } = state();
   if (action === "Join split") {
+    const c = p.clips.find((v) => v.id === selection[0]);
+    if (selection.length !== 1 || !c || p.tracks[c.lane].locked) return;
     const next = p.clips.find(
       (n) =>
         n.lane === c.lane &&
@@ -62,20 +62,11 @@ export function operation(action: string) {
     }
     return;
   }
-  if (action === "Split") {
-    const parts = split(c, t);
-    if (parts.length > 1) {
-      edit(replace(p, c, parts));
-      set({ selected: parts[1].id });
-    }
-  } else if (action === "Duplicate") {
-    const next = { ...c, id: uid(), start: end(c) };
-    edit({ ...replace(p, c, [c, next], true) });
-    set({ selected: next.id });
-  } else {
-    edit(replace(p, c, [], action === "Ripple delete"));
-    set({ selected: "" });
-  }
+  const result = editSelection(p, selection, action, t);
+  if (!result) return;
+  edit({ clips: result.clips });
+  const available = new Set(state().p.clips.map((v) => v.id));
+  set({ selection: result.selection.filter((id) => available.has(id)), playing: false });
 }
 export function shortcuts(e: KeyboardEvent) {
   if (
@@ -84,27 +75,40 @@ export function shortcuts(e: KeyboardEvent) {
   )
     return;
   if (e.metaKey || e.ctrlKey) {
-    if (e.key.toLowerCase() === "z") {
+    const key = e.key.toLowerCase();
+    if (e.altKey || (e.shiftKey && key !== "z")) return;
+    if (key === "a") {
+      const { p } = state();
       e.preventDefault();
-      if (e.shiftKey) state().redo();
+      set({ selection: p.clips.filter((c) => !p.tracks[c.lane].locked).map((c) => c.id), playing: false });
+    } else if (key === "d" && state().selection.length) {
+      e.preventDefault();
+      if (!e.repeat) operation("Duplicate");
+    } else if (key === "y" || key === "z") {
+      e.preventDefault();
+      if (e.shiftKey || key === "y") state().redo();
       else state().undo();
     }
     return;
   }
+  if (e.altKey) return;
+  if (e.key === "Escape") set({ selection: [] });
   if (e.code === "Space") {
     e.preventDefault();
     toggle();
   }
   if (e.code === "KeyS") operation("Split");
-  if (e.key === "Delete" || e.key === "Backspace") operation("Delete");
+  if (e.key === "Delete" || e.key === "Backspace") {
+    e.preventDefault();
+    if (!e.repeat) operation(e.shiftKey ? "Ripple delete" : "Delete");
+  }
   if (["ArrowRight", "ArrowLeft"].includes(e.key)) {
     e.preventDefault();
     seek((Math.round((state().t * 30) / 1000 + (e.key === "ArrowRight" ? 1 : -1)) * 1000) / 30);
   }
 }
-const Strip = memo(function Strip({ c, px, snap }: { c: Clip; px: number; snap: boolean }) {
-  const a = useEditor((s) => s.p.assets.find((a) => a.id === c.asset)),
-    selected = useEditor((s) => s.selected === c.id);
+const Strip = memo(function Strip({ c, px, snap, selected }: { c: Clip; px: number; snap: boolean; selected: boolean }) {
+  const a = useEditor((s) => s.p.assets.find((a) => a.id === c.asset));
   const kind = useEditor((s) => s.p.tracks[c.lane]?.kind);
   const fx = kind === "effects";
   const ref = useRef<HTMLCanvasElement>(null);
@@ -122,16 +126,38 @@ const Strip = memo(function Strip({ c, px, snap }: { c: Clip; px: number; snap: 
   }, [a, c, px, kind]);
   function drag(e: React.PointerEvent) {
     e.stopPropagation();
-    const { p } = state(),
-      mode = (e.target as HTMLElement).dataset.edge;
-    set({ selected: c.id, playing: false });
+    if (e.button !== 0) return;
+    const { p, selection } = state();
     if (p.tracks[c.lane].locked) return;
+    if (e.ctrlKey || e.metaKey || e.shiftKey) {
+      set({ selection: selectClip(p, selection, c, e), playing: false });
+      return;
+    }
+    const mode = (e.target as HTMLElement).dataset.edge;
+    const multiple = !mode && selected && selection.length > 1;
+    const ids = new Set(multiple ? selection : [c.id]);
+    set({ selection: [...ids], playing: false });
+    const moving = p.clips.filter((v) => ids.has(v.id));
+    const earliest = Math.min(...moving.map((v) => v.start));
     const rows = visibleTracks(p);
-    const points = p.clips.filter((o) => o !== c).flatMap((o) => [o.start, end(o)]);
+    const points = p.clips.filter((o) => !ids.has(o.id)).flatMap((o) => [o.start, end(o)]);
     const align = (t: number) => (snap ? (points.find((n) => Math.abs(t - n) * px < 6) ?? t) : t);
-    const group = uid();
+    const group = "drag:" + uid();
+    let dragged = false;
     function update(v: PointerEvent) {
+      if (!dragged && Math.hypot(v.clientX - e.clientX, v.clientY - e.clientY) < 3) return;
+      dragged = true;
       const d = Math.round((v.clientX - e.clientX) / px);
+      if (multiple) {
+        const left = align(c.start + d);
+        const delta = Math.max(-earliest, left === c.start + d ? align(end(c) + d) - end(c) : left - c.start);
+        const clips = p.clips.map((o) => ids.has(o.id) ? move(o, o.start + delta) : o);
+        // Keep selected effect strips within their target media when moving the group.
+        if (clips.some((o) => ids.has(o.id) && p.tracks[o.lane].kind === "effects" &&
+          end(o) > effectLimit({ ...p, clips }, o))) return;
+        state().edit({ clips }, group);
+        return;
+      }
       const limit =
         a && a.kind !== "image" ? c.start + Math.round((a.duration - c.offset) / c.speed) : 1800000;
       const lane = rows[rows.indexOf(c.lane) + Math.round((v.clientY - e.clientY) / 46)];
@@ -159,19 +185,26 @@ const Strip = memo(function Strip({ c, px, snap }: { c: Clip; px: number; snap: 
               };
       patchClip(c.id, next, group);
     }
+    function finish(v: PointerEvent) {
+      window.removeEventListener("pointermove", update);
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", finish);
+      if (v.type === "pointerup" && multiple && !dragged) set({ selection: [c.id] });
+    }
     window.addEventListener("pointermove", update);
-    window.addEventListener("pointerup", () => window.removeEventListener("pointermove", update), {
-      once: true,
-    });
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", finish);
   }
   return (
     <button
       type="button"
+      aria-pressed={selected}
+      title="Ctrl or Cmd + click to toggle · Shift + click for a range"
       aria-label={"Select " + (a?.name || c.text || c.shape || c.effect)}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
           seek(c.start);
-          set({ selected: c.id });
+          set({ selection: selectClip(state().p, state().selection, c, e) });
         }
       }}
       className={
@@ -220,10 +253,20 @@ export function Timeline({
   files: (files: File[], lane?: number, t?: number) => void;
 }) {
   const p = useEditor((s) => s.p),
-    selected = useEditor((s) => s.selected),
+    selection = useEditor((s) => s.selection),
     edit = state().edit;
+  const selected = new Set(selection);
   const rows = visibleTracks(p);
   const media = rows.filter((i) => p.tracks[i].kind === "media");
+  const [help, showHelp] = useState(false);
+  useEffect(() => {
+    function keyboard(e: KeyboardEvent) {
+      if (e.key === "?" && !(e.target as HTMLElement).closest("input,textarea,select,[contenteditable]") &&
+        !document.querySelector("dialog")) showHelp(true);
+    }
+    window.addEventListener("keydown", keyboard);
+    return () => window.removeEventListener("keydown", keyboard);
+  }, []);
   const [manualZoom, zoom] = useState<number | "fit" | null>(null),
     [viewport, measure] = useState(0),
     [snap, magnet] = useState(true);
@@ -271,7 +314,7 @@ export function Timeline({
             ["Ripple delete", Delete],
           ] as const
         ).map(([label, icon]) => (
-          <Icon key={label} icon={icon} label={label} disabled={!selected} action={() => operation(label)} />
+          <Icon key={label} icon={icon} label={label} disabled={!selection.length} action={() => operation(label)} />
         ))}
         <Icon
           icon={Combine}
@@ -279,7 +322,7 @@ export function Timeline({
           disabled={
             !p.clips.some(
               (c) =>
-                c.id === selected &&
+                selection.length === 1 && c.id === selection[0] &&
                 !p.tracks[c.lane].locked &&
                 p.clips.some(
                   (n) =>
@@ -294,8 +337,32 @@ export function Timeline({
           action={() => operation("Join split")}
         />
         <Icon icon={Magnet} label="Snap edges" action={() => magnet(!snap)} on={snap} />
+        <button type="button" className="icon shortcutHelp" aria-label="Keyboard shortcuts"
+          title="Keyboard shortcuts (?)" onClick={() => showHelp(true)}><Keyboard size={16} /></button>
+        {help && (
+          <Modal title="Keyboard shortcuts" close={() => showHelp(false)}>
+            <p>Use Cmd instead of Ctrl on Mac. Drag a selected clip to move the group. The inspector edits the last clip selected.</p>
+            <dl className="shortcutKeys">
+              {[
+                ["Ctrl + click", "Add or remove a clip"],
+                ["Shift + click", "Select a range on one layer"],
+                ["Ctrl + A", "Select all unlocked clips"],
+                ["Esc", "Clear selection"],
+                ["Ctrl + D", "Duplicate selection"],
+                ["S", "Split at playhead"],
+                ["Delete", "Delete selection"],
+                ["Shift + Delete", "Ripple delete"],
+                ["Ctrl + Z", "Undo"],
+                ["Ctrl + Shift + Z", "Redo"],
+                ["Ctrl + S", "Save project"],
+                ["Space", "Play or pause"],
+                ["← / →", "Step one frame"],
+              ].map(([keys, label]) => <div key={keys}><dt><kbd>{keys}</kbd></dt><dd>{label}</dd></div>)}
+            </dl>
+          </Modal>
+        )}
         <span className="grow" />
-        <small>30 fps</small>
+        <small aria-live="polite">{selection.length > 1 ? selection.length + " selected" : "30 fps"}</small>
         <button
           type="button"
           className="fitTracks"
@@ -413,7 +480,10 @@ export function Timeline({
                   aria-label={label + " track"}
                   className="rail"
                   data-lane={i}
-                  onPointerDown={(e) => seek((e.clientX - e.currentTarget.getBoundingClientRect().left) / px)}
+                  onPointerDown={(e) => {
+                    if (!e.ctrlKey && !e.metaKey && !e.shiftKey) set({ selection: [] });
+                    seek((e.clientX - e.currentTarget.getBoundingClientRect().left) / px);
+                  }}
                 >
                   {empty && !track.locked && (
                     <button
@@ -439,7 +509,7 @@ export function Timeline({
                               onPointerDown={(e) => e.stopPropagation()}
                               onClick={() => {
                                 seek(a);
-                                set({ selected: c.id });
+                                set({ selection: [c.id] });
                               }}
                             >
                               {w.text}
@@ -449,7 +519,7 @@ export function Timeline({
                       )
                     : p.clips
                         .filter((c) => c.lane === i)
-                        .map((c) => <Strip key={c.id} c={c} px={px} snap={snap} />)}
+                        .map((c) => <Strip key={c.id} selected={selected.has(c.id)} c={c} px={px} snap={snap} />)}
                 </fieldset>
               </div>
             );

@@ -2,7 +2,8 @@ import { exportOptions, settings } from "../src/export";
 import { test, expect } from "vitest";
 import { signature } from "../src/media";
 import { readFileSync } from "node:fs";
-import { clip, split, state, source, trim, move, local, cut } from "../src/model";
+import { editSelection, selectClip } from "../src/selection";
+import { project, track, clip, split, state, source, trim, move, local, cut } from "../src/model";
 test("checks media bytes", () => {
   expect(signature(readFileSync("public/Summit.mp4"))).toContain("mp4");
   expect(signature(new Uint8Array(30))).toEqual([]);
@@ -105,4 +106,24 @@ test("long transcripts preserve overlapping cues, gaps and unsorted archive orde
       expect(visible(cues, t, "Highlight")).toEqual(cues.filter((w) => w.segment === hit?.segment));
     }
   }
+});
+test("group operations respect locked layers and overlapping ranges", () => {
+  const p = project();
+  p.tracks = [track("media"), track("media"), { ...track("media"), locked: true }];
+  const a = clip("a", 0, 0, 2000), b = clip("b", 0, 1000, 2000);
+  const c = clip("c", 1, 200, 2000), locked = clip("locked", 2);
+  const later = clip("later", 0, 4000), other = clip("other", 1, 4000);
+  p.clips = [a, b, c, locked, later, other];
+  const ids = [a.id, b.id, c.id, locked.id];
+  const ripple = editSelection(p, ids, "Ripple delete", 0)!;
+  expect(ripple.clips).toEqual([locked, move(later, 1000), move(other, 2000)]);
+  const splitGroup = editSelection(p, ids.slice(0, 3), "Split", 1500)!;
+  expect(splitGroup.clips.filter((v) => splitGroup.selection.includes(v.id)).map((v) => v.start))
+    .toEqual([1500, 1500, 1500]);
+  const duplicate = editSelection(p, ids, "Duplicate", 0)!;
+  expect(duplicate.clips.slice(-3).map((v) => v.start)).toEqual([3000, 4000, 3200]);
+  expect(duplicate.clips).toContain(locked);
+  const cmd = { ctrlKey: false, metaKey: true, shiftKey: false };
+  expect(selectClip(p, [a.id], c, cmd)).toEqual([a.id, c.id]);
+  expect(selectClip(p, [a.id], locked, cmd)).toEqual([a.id]);
 });

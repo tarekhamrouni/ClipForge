@@ -67,7 +67,7 @@ export default function Editor({ leave }: { leave: () => void }) {
   const [menu, openMenu] = useState(false);
   useEffect(() => openMenu(false), [compact]);
   const p = useEditor((s) => s.p),
-    id = useEditor((s) => s.selected),
+    id = useEditor((s) => s.selection.at(-1)),
     undo = useEditor((s) => s.past.length),
     redo = useEditor((s) => s.future.length);
   const [tool, show] = useState("Media"),
@@ -119,7 +119,7 @@ export default function Editor({ leave }: { leave: () => void }) {
     if (tracks[v.lane]?.locked) return notify("Unlock the layer first");
     edit({ tracks, clips: [...state().p.clips, v] });
     seek(v.start);
-    set({ selected: v.id });
+    set({ selection: [v.id] });
   }
   function graphic(kind: "text" | "overlay", properties: Partial<Clip>) {
     const { p, t } = state();
@@ -155,13 +155,13 @@ export default function Editor({ leave }: { leave: () => void }) {
     );
   }
   function timedEffect(effect: string, at = state().t, lane?: number) {
-    const { p, selected } = state();
+    const { p, selection } = state();
     if (!effects.includes(effect) || effect === "None") return;
     const candidates = p.clips.filter(
       (v) =>
         visual(p, v) && v.asset && (lane === undefined || v.lane === lane) && v.start <= at && at < end(v),
     );
-    const target = candidates.find((v) => v.id === selected) ?? candidates.sort((a, b) => b.lane - a.lane)[0];
+    const target = candidates.find((v) => v.id === selection.at(-1)) ?? candidates.sort((a, b) => b.lane - a.lane)[0];
     if (!target) return notify("Drop an effect on a video or image, or move the playhead over one.");
     if (p.tracks[target.lane].locked) return notify("Unlock the layer first");
     const len = Math.min(2000, end(target) - at);
