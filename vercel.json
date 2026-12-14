@@ -1,9 +1,0 @@
-{
-  "framework": "vite",
-  "rewrites": [
-    { "source": "/(privacy|terms|refunds|support)", "destination": "/index.html" }
-  ],
-  "installCommand": "npm ci",
-  "buildCommand": "npm run build",
-  "outputDirectory": "dist"
-}

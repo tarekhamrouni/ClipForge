@@ -8,7 +8,7 @@ import { Modal } from "./ui";
 import { state, set } from "./model";
 import { save } from "./storage";
 import { Settings, type Destination } from "./Settings";
-import { PurchaseTerms } from "./Info";
+import { PurchaseTerms } from "./Policy";
 const supabase = createClient(
   import.meta.env.NEXT_PUBLIC_SUPABASE_URL || defaultUrl,
   import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || defaultKey,

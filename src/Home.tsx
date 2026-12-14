@@ -23,6 +23,7 @@ import { type Style, time } from "./model";
 import { drawWords, presets, sampleWords } from "./captions";
 import { Gallery, Icon, Logo } from "./ui";
 const featured = [presets[0], presets[1], presets[9], presets[6], presets[2], presets[5]];
+const transcript = Array.from({ length: 5 }, (_, i) => sampleWords.filter((w) => w.segment === String(i)));
 function Demo({ s, choose, open }: { s: Style; choose: (s: Style) => void; open: () => void }) {
   const ref = useRef<HTMLVideoElement>(null),
     canvas = useRef<HTMLCanvasElement>(null);
@@ -30,32 +31,86 @@ function Demo({ s, choose, open }: { s: Style; choose: (s: Style) => void; open:
     [t, tick] = useState(920),
     [after, compare] = useState(true),
     [muted, mute] = useState(false);
-  useEffect(() => {
-    let id = 0;
-    function paint() {
-      if (!ref.current || !canvas.current) return;
-      const v = ref.current,
-        ctx = canvas.current!.getContext("2d")!;
-      if (v.readyState >= 2) {
-        const n = v.currentTime * 1000;
-        tick(Math.round(n));
-        ctx.clearRect(0, 0, 1000, 570);
-        if (after) drawWords(ctx, sampleWords, n, { ...s, size: s.size * 1.35, y: 73 });
-      }
-      id = requestAnimationFrame(paint);
+  const position = useRef(920);
+  const loading = useRef<Promise<void> | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
+  // A local URL keeps seeking reliable on hosts that serve the entire preview for range requests.
+  function prepare(video: HTMLVideoElement) {
+    if (!loading.current) {
+      setUnavailable(false);
+      loading.current = fetch("/summit-preview.mp4")
+        .then((response) => {
+          if (!response.ok) throw Error("Preview unavailable");
+          return response.blob();
+        })
+        .then((blob) => {
+          if (ref.current === video) video.src = URL.createObjectURL(blob);
+        })
+        .catch(() => {
+          loading.current = null;
+          if (ref.current === video) setUnavailable(true);
+        });
     }
-    paint();
-    return () => cancelAnimationFrame(id);
-  }, [s, after]);
+    return loading.current;
+  }
+  useEffect(() => {
+    const video = ref.current!;
+    return () => {
+      video.pause();
+      if (video.src.startsWith("blob:")) URL.revokeObjectURL(video.src);
+    };
+  }, []);
   const jump = (n: number) => {
-    ref.current!.currentTime = n / 1000;
+    position.current = n;
+    tick(n);
+    const video = ref.current!;
+    if (video.readyState >= 1) video.currentTime = n / 1000;
+    else void prepare(video);
   };
+  async function toggle() {
+    const video = ref.current!;
+    if (!video.paused) return video.pause();
+    if (!video.src) await prepare(video);
+    if (!video.src || ref.current !== video) return;
+    try {
+      await video.play();
+    } catch {
+      play(false);
+    }
+  }
+  useEffect(() => {
+    const video = ref.current!;
+    const ctx = canvas.current!.getContext("2d")!;
+    let id = 0;
+    let disposed = false;
+    function paint() {
+      if (disposed) return;
+      if (video.readyState >= 2 && !video.seeking) {
+        position.current = Math.round(video.currentTime * 1000);
+        tick(position.current);
+      }
+      ctx.clearRect(0, 0, 1000, 570);
+      if (after) drawWords(ctx, sampleWords, position.current, { ...s, size: s.size * 1.35, y: 73 });
+    }
+    function frame() {
+      paint();
+      if (playing && !disposed) id = requestAnimationFrame(frame);
+    }
+    frame();
+    video.addEventListener("seeked", paint);
+    void document.fonts.ready.then(paint);
+    return () => {
+      disposed = true;
+      video.removeEventListener("seeked", paint);
+      cancelAnimationFrame(id);
+    };
+  }, [s, after, playing]);
   return (
     <div className="demo" id="demo">
       <div className="demoTop row spread">
         <span className="row">
           <Clapperboard size={16} />
-          Summit.mp4
+          {unavailable ? "Preview unavailable. Press play to retry." : "Summit.mp4"}
         </span>
         <div className="switch">
           <button type="button" className={!after ? "active" : ""} onClick={() => compare(false)}>
@@ -81,7 +136,7 @@ function Demo({ s, choose, open }: { s: Style; choose: (s: Style) => void; open:
             choose={(v) => {
               choose(v);
               compare(true);
-              jump(930);
+              if (ref.current?.hasAttribute("src")) jump(930);
             }}
           />
         </section>
@@ -91,9 +146,8 @@ function Demo({ s, choose, open }: { s: Style; choose: (s: Style) => void; open:
             playsInline
             muted={muted}
             loop
-            preload="auto"
-            src="/Summit.mp4"
-            onLoadedMetadata={() => jump(920)}
+            poster="/summit-poster.webp"
+            onLoadedMetadata={() => jump(position.current)}
             onPlay={() => play(true)}
             onPause={() => play(false)}
             aria-label="Mountain adventure example"
@@ -102,13 +156,13 @@ function Demo({ s, choose, open }: { s: Style; choose: (s: Style) => void; open:
             ref={canvas}
             width="1000"
             height="570"
-            onClick={() => (playing ? ref.current!.pause() : void ref.current!.play())}
+            onClick={toggle}
           />
           <div className="row">
             <Icon
               label={playing ? "Pause demo" : "Play demo"}
               icon={playing ? Pause : Play}
-              action={() => (playing ? ref.current!.pause() : void ref.current!.play())}
+              action={toggle}
             />
             <small>{time(t).slice(0, 5)}</small>
             <input
@@ -128,8 +182,7 @@ function Demo({ s, choose, open }: { s: Style; choose: (s: Style) => void; open:
             <Captions size={17} />
             Transcript
           </h4>
-          {[0, 1, 2, 3, 4].map((i) => {
-            const words = sampleWords.filter((w) => w.segment === String(i));
+          {transcript.map((words, i) => {
             return (
               <div
                 className={t >= words[0].start && t < words[words.length - 1].end ? "current" : ""}
@@ -157,7 +210,7 @@ function Demo({ s, choose, open }: { s: Style; choose: (s: Style) => void; open:
   );
 }
 import { AccountButton, upgrade, usePlan, showAccount } from "./account";
-import { PolicyLinks } from "./Info";
+import { PolicyLinks } from "./Policy";
 const faq: [string, React.ReactNode][] = [
   [
     "Is CutFlint free to use?",

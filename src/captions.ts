@@ -78,11 +78,46 @@ export const sampleWords = [
     id: String(i),
   };
 });
+// Edits replace the words array. Cache per revision and let discarded history be collected.
+const captionsByRevision = new WeakMap<Word[], { ordered: boolean; ends: number[]; segments: Map<string, Word[]> }>();
+function indexWords(words: Word[]) {
+  const cached = captionsByRevision.get(words);
+  if (cached) return cached;
+  const segments = new Map<string, Word[]>();
+  const ends: number[] = [];
+  let latest = -Infinity;
+  for (const word of words) {
+    latest = Math.max(latest, word.end);
+    ends.push(latest);
+    const group = segments.get(word.segment);
+    if (group) group.push(word);
+    else segments.set(word.segment, [word]);
+  }
+  const ordered = words.every((word, i) => !i || words[i - 1].start <= word.start);
+  const index = { ordered, ends, segments };
+  captionsByRevision.set(words, index);
+  return index;
+}
+export function activeWord(words: Word[], t: number) {
+  if (words.length < 32) return words.find((w) => w.start <= t && t < w.end);
+  // Find the first interval that hasn't ended, including overlapping cues.
+  const { ends, ordered } = indexWords(words);
+  if (!ordered) return words.find((w) => w.start <= t && t < w.end);
+  let lo = 0, hi = ends.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (ends[mid] <= t) lo = mid + 1;
+    else hi = mid;
+  }
+  const word = words[lo];
+  return word && word.start <= t ? word : undefined;
+}
 export function visible(words: Word[], t: number, mode: string) {
-  const active = words.find((w) => w.start <= t && t < w.end);
+  const active = activeWord(words, t);
   if (!active) return [];
   if (mode === "Single Word") return [active];
-  return words.filter((w) => w.segment === active.segment && (mode !== "Progressive" || w.start <= t));
+  const group = indexWords(words).segments.get(active.segment)!;
+  return mode === "Progressive" ? group.filter((w) => w.start <= t) : group;
 }
 type C = CanvasRenderingContext2D;
 function motion(ctx: C, name: string, f: number, s: Style, size: number, label: string) {

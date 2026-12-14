@@ -14,7 +14,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { Logo } from "./ui";
-import { PurchaseTerms } from "./Info";
+import { PurchaseTerms } from "./Policy";
 
 export type Destination = "portal" | "checkout" | "payment" | "cancel";
 type Invoice = {

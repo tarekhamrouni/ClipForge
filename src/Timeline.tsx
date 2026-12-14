@@ -200,6 +200,16 @@ const Strip = memo(function Strip({ c, px, snap }: { c: Clip; px: number; snap: 
     </button>
   );
 });
+// Playback only moves the playhead. Avoid rebuilding every caption and lane per frame.
+function Playhead({ px, scroll }: { px: number; scroll: React.RefObject<HTMLElement | null> }) {
+  const t = useEditor((s) => s.t);
+  useEffect(() => {
+    const el = scroll.current;
+    if (el && state().playing && (t * px > el.scrollLeft + el.clientWidth - 140 || t * px < el.scrollLeft))
+      el.scrollLeft = t * px - 50;
+  }, [t, px, scroll]);
+  return <div className="needle" style={{ left: 122, transform: `translateX(${t * px}px)` }} />;
+}
 export function Timeline({
   drop,
   effect,
@@ -211,7 +221,6 @@ export function Timeline({
 }) {
   const p = useEditor((s) => s.p),
     selected = useEditor((s) => s.selected),
-    t = useEditor((s) => s.t),
     edit = state().edit;
   const rows = visibleTracks(p);
   const media = rows.filter((i) => p.tracks[i].kind === "media");
@@ -232,11 +241,6 @@ export function Timeline({
   const fit = viewport && total ? Math.max(1, space - 18) / total : 0.085;
   const px = manualZoom === "fit" ? Math.min(0.35, fit) : (manualZoom ?? Math.min(0.085, fit));
   const minZoom = Math.min(0.003, fit);
-  useEffect(() => {
-    const el = scroll.current;
-    if (el && state().playing && (t * px > el.scrollLeft + el.clientWidth - 140 || t * px < el.scrollLeft))
-      el.scrollLeft = t * px - 50;
-  }, [t, px]);
   const width = Math.max(space, Math.floor(total * px + 18)),
     step =
       [1000, 2000, 5000, 10000, 30000, 60000, 120000, 300000, 600000].find((ms) => ms * px >= 54) ??
@@ -450,7 +454,7 @@ export function Timeline({
               </div>
             );
           })}
-          <div className="needle" style={{ left: 122 + t * px }} />
+          <Playhead px={px} scroll={scroll} />
         </div>
       </section>
     </section>

@@ -23,7 +23,7 @@ import {
 } from "./model";
 import { Color, Icon, Num, Pick } from "./ui";
 import { download, resources, uid } from "./media";
-import { modes, motions } from "./captions";
+import { activeWord, modes, motions } from "./captions";
 import { group, readSubs, transcribe, writeSubs } from "./subtitles";
 import { silence } from "./audio";
 export type Notify = (s: string) => void;
@@ -340,7 +340,7 @@ export function SilencePanel({ c }: { c: Clip }) {
 import { upgrade, usePlan, verify } from "./account";
 export function Transcript({ c, notify }: { c: Clip; notify: Notify }) {
   const p = useEditor((s) => s.p),
-    t = useEditor((s) => s.t),
+    current = useEditor((s) => activeWord(c.words, source(c, s.t))),
     [lang, language] = useState("Auto detect"),
     [query, search] = useState(""),
     [replacement, sub] = useState(""),
@@ -348,8 +348,6 @@ export function Transcript({ c, notify }: { c: Clip; notify: Notify }) {
   const abort = useRef(new AbortController()),
     active = useRef<HTMLDivElement>(null);
   useEffect(() => () => abort.current.abort(), []);
-  const now = source(c, t);
-  const current = c.words.find((w) => now >= w.start && now < w.end);
   useEffect(() => {
     if (current && state().playing) active.current?.scrollIntoView({ block: "nearest" });
   }, [current]);
@@ -459,7 +457,7 @@ export function Transcript({ c, notify }: { c: Clip; notify: Notify }) {
         ))}
       </div>
       <div className="row">
-        <button type="button" onClick={() => add(Math.max(0, Math.round(now)))}>
+        <button type="button" onClick={() => add(Math.max(0, Math.round(source(c, state().t))))}>
           + Word
         </button>
         <button type="button" onClick={() => update(group(c.words, p.style.max))}>

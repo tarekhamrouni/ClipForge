@@ -2,7 +2,7 @@
 
 ## Runtime
 
-CutFlint is a React application with a Vercel billing function. Vite compiles strict TypeScript and creates separate entry points for the editor, export panel and inference worker. Supabase Auth handles identity. The billing function combines active Supabase grants with paid Stripe subscriptions. Row-level security restricts grant reads to the authenticated user. See BILLING.md for the server boundary. Projects and media remain in IndexedDB. A thin dedicated CSS layer controls the responsive home page and desktop workspace. A local deployment serves the same static assets as a hosted one.
+CutFlint is a React application with Cloudflare Pages Functions for billing and account deletion. Vite compiles strict TypeScript and creates separate entry points for the editor, export panel and inference worker. Supabase Auth handles identity. The billing function combines active Supabase grants with paid Stripe subscriptions. Row-level security restricts grant reads to the authenticated user. See BILLING.md for the server boundary. Projects and media remain in IndexedDB. A thin dedicated CSS layer controls the responsive home page and desktop workspace. A local deployment serves the same static assets as a hosted one.
 
 ## Project clock and editing
 

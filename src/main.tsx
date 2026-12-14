@@ -1,20 +1,16 @@
 import { ThemeButton } from "./ThemeButton";
-import { createRoot } from "react-dom/client";
 import { lazy, useCallback, Suspense, useEffect, useState } from "react";
 import { ArrowLeft, Download, Copy, Trash2, Pencil, Plus } from "lucide-react";
-import "@fontsource-variable/inter";
-import "@fontsource/anton/latin-400.css";
-import "./style.css";
 import "./billing.css";
 import { AccountDialog, AccountButton, UpgradeButton, showAccount, usePlan } from "./account";
 import { HomeNavigation, Icon, Logo } from "./ui";
 import { project, state, type Style, type Project, set } from "./model";
-import { archive, unpack, demo, list, removeProject, restore, save } from "./storage";
+import { archive, unpack, demo, list, loadProject, removeProject, restore, save } from "./storage";
 import { download, release, uid } from "./media";
 import Home from "./Home";
-import { Info, isInfo } from "./Info";
+
 const Editor = lazy(() => import("./Editor"));
-function App() {
+export default function App() {
   const [page, go] = useState("home"),
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
@@ -93,9 +89,8 @@ function App() {
     }
     const id = sessionStorage.getItem("current");
     if (id)
-      void list()
-        .then((rows) => {
-          const p = rows.find((p) => p.id === id);
+      void loadProject(id)
+        .then((p) => {
           if (p && usePlan.getState().session?.user.id === user) open(p);
         })
         .catch((e) => fail(String(e)));
@@ -216,4 +211,3 @@ function App() {
     </HomeNavigation.Provider>
   );
 }
-createRoot(document.getElementById("root")!).render(isInfo ? <Info /> : <App />);

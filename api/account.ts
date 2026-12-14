@@ -19,7 +19,6 @@ export async function handleAccount(req: ApiRequest, res: ApiResponse, settings:
   const token = req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
   if (!token) return reply(401, { error: "Log in again before deleting your account." });
   const {
-    VERCEL_ENV,
     STRIPE_SECRET_KEY,
     SUPABASE_SECRET_KEY,
     NEXT_PUBLIC_SUPABASE_URL,
@@ -28,7 +27,7 @@ export async function handleAccount(req: ApiRequest, res: ApiResponse, settings:
   const secret = SUPABASE_SECRET_KEY?.trim(),
     key = STRIPE_SECRET_KEY?.trim();
   // Preview shares production authentication. Only the production site can close accounts.
-  if ((settings.APP_ENV ?? VERCEL_ENV) !== "production" || !secret || !key || !/^(sk|rk)_live_/.test(key))
+  if (settings.APP_ENV !== "production" || !secret || !key || !/^(sk|rk)_live_/.test(key))
     return reply(503, {
       error: "Self-service deletion is unavailable. Please contact support for deletion.",
     });

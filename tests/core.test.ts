@@ -29,7 +29,7 @@ test("removing gaps retains offsets", () => {
   expect(parts[2].start).toBe(400);
   expect(parts[2].offset).toBe(900);
 });
-import { visible, sampleWords, presets } from "../src/captions";
+import { activeWord, visible, sampleWords, presets } from "../src/captions";
 import { readSubs, writeSubs } from "../src/subtitles";
 test("seeking and gaps", () => {
   expect(presets.length).toBe(15);
@@ -91,5 +91,18 @@ test("free encoding caps both formats without changing Premium or lower settings
     expect(exportOptions(high, false)).toEqual({ ...high, resolution: 720, fps: 30, video: 10 });
     expect(exportOptions(high, true)).toMatchObject({ resolution: 2160, fps: 60, video: 60 });
     expect(exportOptions(low, false)).toEqual(low);
+  }
+});
+test("long transcripts preserve overlapping cues, gaps and unsorted archive order", () => {
+  const words = Array.from({ length: 300 }, (_, i) => ({
+    id: String(i), segment: String(Math.floor(i / 3)), text: String(i),
+    start: 100 * i, end: 100 * i + (i % 5 === 0 ? 175 : 80),
+  }));
+  for (const cues of [words, [...words].reverse()]) {
+    for (let t = -1; t <= 30100; t += 41) {
+      const hit = cues.find((w) => w.start <= t && t < w.end);
+      expect(activeWord(cues, t)).toBe(hit);
+      expect(visible(cues, t, "Highlight")).toEqual(cues.filter((w) => w.segment === hit?.segment));
+    }
   }
 });

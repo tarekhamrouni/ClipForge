@@ -1,49 +1,11 @@
 import { monthlyPrice } from "./pricing";
 import { ThemeButton } from "./ThemeButton";
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowUpRight, Mail, LifeBuoy, ShieldCheck, FileText, Receipt } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Mail } from "lucide-react";
 import { Logo } from "./ui";
-import "./info.css";
+import { current, pages } from "./Policy";
 
 const email = "tarek.hamrouni@outlook.com";
-const pages = [
-  { path: "/support", title: "Support", icon: LifeBuoy },
-  { path: "/privacy", title: "Privacy Policy", icon: ShieldCheck },
-  { path: "/terms", title: "Terms of Service", icon: FileText },
-  { path: "/refunds", title: "Refunds & cancellation", icon: Receipt },
-];
-const current = pages.find((page) => page.path === location.pathname.replace(/\/$/, ""));
-export const isInfo = !!current;
-export function PolicyLinks() {
-  return (
-    <div className="policyLinks">
-      {pages.map((page) => (
-        <a key={page.path} href={page.path}>
-          {page.title}
-        </a>
-      ))}
-    </div>
-  );
-}
-export function PurchaseTerms() {
-  return (
-    <small className="policyNote">
-      By subscribing, you agree to the{" "}
-      <a href="/terms" target="_blank" rel="noreferrer">
-        terms
-      </a>
-      . See{" "}
-      <a href="/refunds" target="_blank" rel="noreferrer">
-        refunds and cancellation
-      </a>{" "}
-      and our{" "}
-      <a href="/privacy" target="_blank" rel="noreferrer">
-        privacy policy
-      </a>
-      .
-    </small>
-  );
-}
 function Contact() {
   return <a href={"mailto:" + email}>{email}</a>;
 }
@@ -160,7 +122,7 @@ function Privacy() {
         Stripe.
       </p>
       <p>
-        Cloudflare Pages and Vercel provide hosting for CutFlint and its billing API. Hosting and
+        Cloudflare Pages hosts CutFlint and its billing API. Hosting and
         authentication providers may process network addresses, request times, device information and
         diagnostic logs. Our email provider processes the address and information you send when asking for
         help.
@@ -183,9 +145,8 @@ function Privacy() {
         Providers may process data outside your country. Where required, transfers need appropriate safeguards
         such as adequacy decisions or standard contractual clauses. Contact us for details. See the privacy
         notices of <a href="https://supabase.com/privacy">Supabase</a>,{" "}
-        <a href="https://stripe.com/privacy">Stripe</a>,{" "}
-        <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a> and{" "}
-        <a href="https://vercel.com/legal/privacy-policy">Vercel</a>.
+        <a href="https://stripe.com/privacy">Stripe</a> and{" "}
+        <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>.
       </p>
       <h2>Your choices</h2>
       <p>
@@ -291,7 +252,7 @@ function Refunds() {
     </>
   );
 }
-export function Info() {
+export default function Info() {
   useEffect(() => {
     if (current) document.title = current.title + " · CutFlint";
   }, []);
@@ -310,7 +271,7 @@ export function Info() {
       <div className="infoLayout">
         <nav aria-label="Help and policies">
           {pages.map(({ path, title, icon: Icon }) => (
-            <a key={path} href={path} aria-current={current.path === path ? "page" : undefined}>
+            <a key={path} href={path} aria-current={current?.path === path ? "page" : undefined}>
               <Icon size={17} />
               {title}
             </a>
@@ -318,7 +279,7 @@ export function Info() {
         </nav>
         <article>
           <h1>{current.title}</h1>
-          {current.path !== "/support" && <small>Last updated December 13, 2026</small>}
+          {current.path !== "/support" && <small>Last updated December 14, 2026</small>}
           {current.path === "/support" ? (
             <Support />
           ) : current.path === "/terms" ? (

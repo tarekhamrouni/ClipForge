@@ -1,4 +1,4 @@
-# Enable accounts and Premium on Cloudflare Pages or Vercel
+# Enable accounts and Premium on Cloudflare Pages
 
 Editing requires a signed-in account. No payment is required for Free. Free exports have a moving CutFlint watermark and a maximum short edge of 720 pixels at up to 30 fps and 10 Mbps. Manual captions, subtitle import and all existing timeline tools remain available. Premium unlocks automatic speech transcription and clean exports for **USD 10 per month**.
 
@@ -10,11 +10,11 @@ Automatic tax is off by default. Check the product tax code, price tax behavior 
 
 Open [Authentication settings](https://supabase.com/dashboard/project/ugbxshtyxekgdudzgbpw/auth/url-configuration) for the supplied project. Set Site URL to the real HTTPS deployment origin. Allow the same URL with a trailing slash as a redirect. Add a development URL only if needed. Enable the Email provider and password recovery. In [Sign In / Providers](https://supabase.com/dashboard/project/ugbxshtyxekgdudzgbpw/auth/providers), turn off Confirm email and save changes. This project-wide setting lets new users sign in immediately without proving ownership of their address. Keep billing linked to the Supabase user ID. Set a minimum password length of eight or more in Supabase and configure production SMTP for reliable delivery.
 
-The two public values supplied for this project are defaults in src/publicConfig.ts. The matching NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY variables override them on Vercel. Use the same values for build and runtime. [Supabase password storage](https://supabase.com/docs/guides/auth/password-security) uses salted bcrypt hashes. Supabase Auth needs no custom password table or service-role key. The SDK manages the signed-in session. Sign-out leaves local files in the browser. People sharing a browser profile can see local projects.
+The two public values supplied for this project are defaults in src/publicConfig.ts. The matching NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY variables override them on Pages. Use the same values for build and runtime. [Supabase password storage](https://supabase.com/docs/guides/auth/password-security) uses salted bcrypt hashes. Supabase Auth needs no custom password table or service-role key. The SDK manages the signed-in session. Sign-out leaves local files in the browser. People sharing a browser profile can see local projects.
 
 ## Complimentary Premium by email
 
-Run the [one-time SQL migration](supabase/migrations/202612120001_premium_grants.sql) in the [Supabase SQL Editor](https://supabase.com/dashboard/project/ugbxshtyxekgdudzgbpw/sql/new). Deploy the updated Vercel function. No new environment variable or Stripe connection is needed for manual grants.
+Run the [one-time SQL migration](supabase/migrations/202612120001_premium_grants.sql) in the [Supabase SQL Editor](https://supabase.com/dashboard/project/ugbxshtyxekgdudzgbpw/sql/new). Deploy the updated Pages function. No new environment variable or Stripe connection is needed for manual grants.
 
 Ask the recipient to sign up first. If email confirmation is off, independently check the recipient and their account in Authentication → Users. A signup alone does not establish mailbox ownership. The database binds the email to the existing user ID. The stored email records the assignment address. Changing a login address later does not transfer access to another account.
 
@@ -35,20 +35,20 @@ Only trusted database administrators should edit this table. The authenticated a
 
 Start in Stripe test mode. [Create a product](https://dashboard.stripe.com/test/products) named CutFlint Premium with a fixed recurring price of USD 10.00 every month, per unit. Copy its price ID. Configure the [customer portal](https://dashboard.stripe.com/test/settings/billing/portal) to permit subscription cancellation and payment method changes. Disable plan changes, quantity editing and trials for this offer.
 
-## 3. Vercel environment
+## 3. Cloudflare Pages environment
 
 In the CutFlint project, add these environment variables to the intended deployment environment, then redeploy. Keep the Stripe secret only in the server environment. Never paste it into a chat, a Git commit or a public browser variable.
 
 | Name | Value |
 | --- | --- |
 | STRIPE_SECRET_KEY | Stripe server secret from the same mode as the price |
-| SUPABASE_SECRET_KEY | Supabase server secret for account deletion only. Set it in Vercel Production, never in the browser or a public variable. Redeploy after saving. |
-| STRIPE_PRICE_ID | Live production always uses price_1UmNxqGkx2jIQTNxhqBnDlHJ. Set a test price for Preview. |
+| SUPABASE_SECRET_KEY | Supabase server secret for account deletion only. Set it in Pages Production, never in the browser or a public variable. Redeploy after saving. |
+| STRIPE_PRICE_ID | Live production always uses price_1UmNxqGkx2jIQTNxhqBnDlHJ. Use test prices only with isolated test environments. |
 | STRIPE_PRODUCT_ID | Live production always checks against prod_Vnzx1TkH0mJI4y. |
 | STRIPE_PORTAL_CONFIGURATION_ID | Optional override. Production uses bpc_1UlydoGkx2jIQTNxu7bfPmWB with live keys. Test environments use the Stripe default unless overridden. |
-| APP_URL | Optional on Vercel Production with system variables enabled. Defaults to the project production domain. Set explicitly for previews or a preferred HTTPS domain. |
+| APP_URL | Production billing on the custom domain returns to https://cutflint.com/. Set explicitly for previews or a preferred HTTPS domain. |
 
-Manage subscription opens a customer-specific session. The [standalone login link](https://billing.stripe.com/p/login/eVqdR9fyye6R2Rzdvaak000) is available separately. The app redirects to Stripe-hosted [Checkout](https://docs.stripe.com/api/checkout/sessions/create) and the [billing portal](https://docs.stripe.com/api/billing_portal/sessions/create). Use separate test and live prices, keys and portal configurations. Plain Vite preview and the static Docker image do not run the billing function. Use a Vercel preview deployment with test variables or Vercel dev for payment testing.
+Manage subscription opens a customer-specific session. The [standalone login link](https://billing.stripe.com/p/login/eVqdR9fyye6R2Rzdvaak000) is available separately. The app redirects to Stripe-hosted [Checkout](https://docs.stripe.com/api/checkout/sessions/create) and the [billing portal](https://docs.stripe.com/api/billing_portal/sessions/create). Use separate test and live prices, keys and portal configurations. Plain Vite preview and the static Docker image do not run the billing function. Pages Preview has billing disabled. Verify subscription changes with the simulated Stripe tests before deployment.
 
 ## Account and billing pages
 
@@ -70,6 +70,6 @@ Configure custom SMTP or a Send Email Hook. Check the production origin and redi
 
 ## How membership works
 
-The Vercel function in api/billing.ts authenticates the user with [Supabase getUser](https://supabase.com/docs/reference/javascript/auth-getuser), matches Stripe customer metadata to the verified user ID and checks [subscriptions](https://docs.stripe.com/api/subscriptions/list) for the configured price and an active status. It reuses open checkout sessions, directs existing subscribers to the portal and accepts no client-selected price. The server combines the Stripe result with the optional Supabase grant. No webhook is required. Membership refreshes on sign-in, return, focus, periodically and before the gated actions. The return URL alone cannot grant Premium.
+The Pages handler in api/billing.ts authenticates the user with [Supabase getUser](https://supabase.com/docs/reference/javascript/auth-getuser), matches Stripe customer metadata to the verified user ID and checks [subscriptions](https://docs.stripe.com/api/subscriptions/list) for the configured price and an active status. It reuses open checkout sessions, directs existing subscribers to the portal and accepts no client-selected price. The server combines the Stripe result with the optional Supabase grant. No webhook is required. Membership refreshes on sign-in, return, focus, periodically and before the gated actions. The return URL alone cannot grant Premium.
 
 Membership verification runs on the server. Video processing, model inference and watermark drawing run on the client to keep footage private. A modified client can bypass local restrictions. For stronger protection of paid compute, move rendering and transcription to authenticated server workers. An unavailable billing provider cannot grant new access. Billing failures leave free tools available.

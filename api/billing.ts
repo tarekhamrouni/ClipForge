@@ -63,15 +63,12 @@ export async function handleBilling(req: ApiRequest, res: ApiResponse, settings:
     STRIPE_PRODUCT_ID,
     STRIPE_PORTAL_CONFIGURATION_ID,
     APP_URL,
-    VERCEL_ENV,
-    VERCEL_PROJECT_PRODUCTION_URL,
     NEXT_PUBLIC_SUPABASE_URL: url,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publishable,
   } = settings;
   const key = STRIPE_SECRET_KEY?.trim();
   const live = /^(sk|rk)_live_/.test(key || "");
-  const production =
-    (settings.APP_ENV ?? VERCEL_ENV) === "production" || (!settings.APP_ENV && !VERCEL_ENV && live);
+  const production = settings.APP_ENV === "production";
   const configuredPrice = STRIPE_PRICE_ID?.trim();
   // Production live checkout always uses CutFlint, including on hosts with stale bindings.
   const catalog = [
@@ -82,9 +79,7 @@ export async function handleBilling(req: ApiRequest, res: ApiResponse, settings:
   const useLive = production && live;
   const price = useLive ? livePrice : configuredPrice;
   const product = catalog.find((p) => p.price === price)?.product ?? STRIPE_PRODUCT_ID?.trim();
-  const site =
-    APP_URL?.trim() ||
-    (production ? "https://" + (VERCEL_PROJECT_PRODUCTION_URL || "clip-forge-self.vercel.app") : undefined);
+  const site = APP_URL?.trim() || (production ? "https://cutflint.com" : undefined);
   let manual = false;
   let expiresAt: string | null = null;
   const membership = (paid = false, manage = false) =>

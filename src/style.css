@@ -1031,6 +1031,8 @@ input::-webkit-inner-spin-button {
   font-weight: 500;
 }
 .word {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 72px;
   padding: 1px 5px;
   border-radius: 6px;
 }

@@ -126,8 +126,8 @@ test.each(["https://clipforge-2s0.pages.dev", "https://cutflint.com"])("Cloudfla
   const old = {
     id: "old",
     url: "https://checkout.example/old",
-    success_url: "https://clip-forge-self.vercel.app/?billing=success",
-    cancel_url: "https://clip-forge-self.vercel.app/?billing=cancel",
+    success_url: "https://old.example.test/?billing=success",
+    cancel_url: "https://old.example.test/?billing=cancel",
     metadata,
   };
   stripe.pending.mockResolvedValueOnce({ data: [old] });
@@ -175,12 +175,12 @@ test.each(["https://clipforge-2s0.pages.dev", "https://cutflint.com"])("Cloudfla
     cancel_url: origin + "/?billing=cancel",
   });
 });
-test("production checkout uses the configured CutFlint product and Vercel domain", async () => {
+test("production checkout uses the configured CutFlint product and production site", async () => {
   services(null, false);
-  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("APP_ENV", "production");
   vi.stubEnv("STRIPE_SECRET_KEY", "sk_live_fixture");
-  vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "clipforge.example");
-  for (const k of ["APP_URL", "STRIPE_PRICE_ID", "STRIPE_PRODUCT_ID"]) vi.stubEnv(k, undefined);
+  vi.stubEnv("APP_URL", "https://cutflint.example");
+  for (const k of ["STRIPE_PRICE_ID", "STRIPE_PRODUCT_ID"]) vi.stubEnv(k, undefined);
   const plan = {
     active: true,
     unit_amount: 1000,
@@ -207,13 +207,13 @@ test("production checkout uses the configured CutFlint product and Vercel domain
   expect(stripe.retrieve).toHaveBeenLastCalledWith("price_1UmNxqGkx2jIQTNxhqBnDlHJ");
   expect(stripe.create.mock.calls[0][0]).toMatchObject({
     line_items: [{ price: "price_1UmNxqGkx2jIQTNxhqBnDlHJ", quantity: 1 }],
-    success_url: "https://clipforge.example/?billing=success",
+    success_url: "https://cutflint.example/?billing=success",
   });
 });
 
 test("live portal uses the supplied configuration and the signed-in customer", async () => {
   services(null, true);
-  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("APP_ENV", "production");
   vi.stubEnv("STRIPE_SECRET_KEY", "sk_live_fixture");
   vi.stubEnv("STRIPE_PORTAL_CONFIGURATION_ID", undefined);
   stripe.portal.mockResolvedValue({ url: "https://portal.example/" });
@@ -226,7 +226,7 @@ test("live portal uses the supplied configuration and the signed-in customer", a
 });
 test("test subscriptions use the test portal, including when a subscriber clicks checkout", async () => {
   services(null, true);
-  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("APP_ENV", "production");
   vi.stubEnv("STRIPE_PORTAL_CONFIGURATION_ID", undefined);
   stripe.portal.mockResolvedValue({ url: "https://portal.example/" });
   await request("checkout");
@@ -253,19 +253,20 @@ test("billing reports distinct configuration problems without disclosing keys", 
 test("membership does not depend on a checkout return URL", async () => {
   services(null, true);
   vi.stubEnv("APP_URL", undefined);
-  vi.stubEnv("VERCEL_ENV", "preview");
+  vi.stubEnv("APP_ENV", "preview");
   expect(await request()).toMatchObject({ premium: true, code: 200 });
   expect(await request("portal")).toMatchObject({ code: 503, error: expect.stringContaining("return URL") });
 });
-test("live billing has a stable return domain when Vercel system variables are off", async () => {
+test("live billing has a stable return domain without an APP_URL override", async () => {
   services(null, true);
   vi.stubEnv("STRIPE_SECRET_KEY", "  sk_live_fixture  ");
-  for (const name of ["VERCEL_ENV", "VERCEL_PROJECT_PRODUCTION_URL", "STRIPE_PRICE_ID", "APP_URL"])
+  vi.stubEnv("APP_ENV", "production");
+  for (const name of ["STRIPE_PRICE_ID", "APP_URL"])
     vi.stubEnv(name, undefined);
   stripe.portal.mockResolvedValue({ url: "https://portal.example/" });
   expect(await request("portal")).toMatchObject({ code: 200 });
   expect(stripe.portal.mock.calls[0][0].return_url).toBe(
-    "https://clip-forge-self.vercel.app/?billing=return",
+    "https://cutflint.com/?billing=return",
   );
 });
 
@@ -348,7 +349,7 @@ test("a scheduled cancellation or unrelated subscription cannot start a cancella
 });
 test("legacy USD members retain Premium and checkout goes to management", async () => {
   services(null, false);
-  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("APP_ENV", "production");
   vi.stubEnv("STRIPE_SECRET_KEY", "sk_live_fixture");
   stripe.list.mockResolvedValue({ data: [{
     status: "active", metadata: { clipforge_uid: "owner" },
@@ -364,7 +365,7 @@ test("legacy USD members retain Premium and checkout goes to management", async 
 });
 test("Checkout rejects the retired $1 plan and keeps the subscriber's renewal rate", async () => {
   services(null, false);
-  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("APP_ENV", "production");
   vi.stubEnv("STRIPE_SECRET_KEY", "sk_live_fixture");
   const plan = {
     id: "price_1UmO7vGkx2jIQTNxxLXdRGKb", product: "prod_Vo08wcYTKAAZuG",

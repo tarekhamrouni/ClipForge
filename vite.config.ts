@@ -8,7 +8,17 @@ export default defineConfig(({ mode }) => {
         env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "",
       ),
     },
-    worker: { format: "es" },
+    worker: {
+      format: "es",
+      // The inference worker and setup.mjs use the same local ONNX binary.
+      rollupOptions: {
+        output: {
+          assetFileNames: (asset) => asset.names.includes("ort-wasm-simd-threaded.jsep.wasm")
+            ? "runtime/[name][extname]"
+            : "assets/[name]-[hash][extname]",
+        },
+      },
+    },
     optimizeDeps: {
       include: [
         "@huggingface/transformers",

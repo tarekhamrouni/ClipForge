@@ -175,29 +175,50 @@ export function Gallery({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    let frame = 0,
-      prev = -100;
-    function tick(t: number) {
-      if (t - prev > 65) {
-        prev = t;
-        ref.current?.querySelectorAll("canvas").forEach((el, i) => {
-          const r = el.getBoundingClientRect();
-          if (r.bottom < 0 || r.top > innerHeight) return;
-          const ctx = el.getContext("2d")!;
-          ctx.clearRect(0, 0, el.width, el.height);
-          drawWords(ctx, sampleWords.slice(0, 3), 200 + (t % 1150), {
-            ...items[i],
-            size: items[i].size * 2.7,
-            y: 50,
-            width: 86,
-            lines: 1,
-          });
+    const root = ref.current!;
+    const previews = Array.from(root.querySelectorAll("canvas"));
+    const words = sampleWords.slice(0, 3);
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    let timer = 0;
+    let active: HTMLCanvasElement | null = null;
+    function paint(el: HTMLCanvasElement, t: number) {
+      const item = items[previews.indexOf(el)];
+      const ctx = el.getContext("2d")!;
+      ctx.clearRect(0, 0, el.width, el.height);
+      drawWords(ctx, words, t, { ...item, size: item.size * 2.7, y: 50, width: 86, lines: 1 });
+    }
+    function update(event: Event) {
+      const target = event.type === "focusout" || event.type === "pointerout"
+        ? (event as FocusEvent | PointerEvent).relatedTarget
+        : event.target;
+      const next = target instanceof Element && root.contains(target)
+        ? target.closest("button")?.querySelector("canvas") ?? null : null;
+      if (next === active) return;
+      clearInterval(timer);
+      if (active) paint(active, 920);
+      active = next;
+      if (next && !reduced.matches)
+        timer = window.setInterval(() => paint(next, 200 + (performance.now() % 1150)), 67);
+    }
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const el = entry.target as HTMLCanvasElement;
+        paint(el, 920);
+        observer.unobserve(el);
+        void document.fonts.ready.then(() => {
+          if (root.contains(el) && el !== active) paint(el, 920);
         });
       }
-      frame = requestAnimationFrame(tick);
-    }
-    tick(0);
-    return () => cancelAnimationFrame(frame);
+    }, { rootMargin: "150px" });
+    for (const el of previews) observer.observe(el);
+    const events = ["pointerover", "pointerout", "focusin", "focusout"];
+    for (const event of events) root.addEventListener(event, update);
+    return () => {
+      observer.disconnect();
+      clearInterval(timer);
+      for (const event of events) root.removeEventListener(event, update);
+    };
   }, [items]);
   return (
     <div ref={ref} className="gallery">

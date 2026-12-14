@@ -24,7 +24,7 @@ vi.mock("stripe", () => ({
   },
 }));
 beforeEach(() => {
-  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("APP_ENV", "production");
   vi.stubEnv("SUPABASE_SECRET_KEY", "fixture");
   vi.stubEnv("STRIPE_SECRET_KEY", "sk_live_fixture");
   mock.getUser.mockResolvedValue({ data: { user: { id: "owner", email: "owner@example.test" } } });
@@ -61,9 +61,9 @@ test("deletion requires explicit confirmation, trusted environment and recent pa
   expect(await attempt()).toBe(403);
   mock.getUser.mockResolvedValueOnce({ data: { user: null }, error: true });
   expect(await attempt()).toBe(401);
-  vi.stubEnv("VERCEL_ENV", "preview");
+  vi.stubEnv("APP_ENV", "preview");
   expect(await attempt()).toBe(503);
-  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("APP_ENV", "production");
   vi.stubEnv("SUPABASE_SECRET_KEY", "");
   expect(await attempt()).toBe(503);
   expect(mock.deleteUser).not.toHaveBeenCalled();

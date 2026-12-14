@@ -14,6 +14,14 @@ export async function save(p: Project) {
   await d.put("projects", p, p.id);
   d.close();
 }
+export async function loadProject(id: string): Promise<Project | undefined> {
+  const d = await db();
+  try {
+    return await d.get("projects", id);
+  } finally {
+    d.close();
+  }
+}
 export async function list(): Promise<Project[]> {
   const d = await db();
   const all = await d.getAll("projects");

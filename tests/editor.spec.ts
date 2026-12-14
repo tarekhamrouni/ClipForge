@@ -223,3 +223,18 @@ test("premium can choose High and 60 fps", async ({ page }) => {
   await expect(page.getByLabel("Bitrate value")).toHaveValue("16");
   await expect(page.getByText("Start export")).toBeEnabled();
 });
+test("homepage demo loads only on interaction and can play, pause and seek", async ({ page }) => {
+  const clips: string[] = [];
+  page.on("request", (r) => { if (r.url().endsWith(".mp4")) clips.push(r.url()); });
+  await page.goto("/");
+  const video = page.getByLabel("Mountain adventure example");
+  await expect(video).toBeVisible();
+  await expect(video).toHaveAttribute("poster", "/summit-poster.webp");
+  expect(clips).toHaveLength(0);
+  await page.getByRole("button", { name: "Play demo" }).click();
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(1.1);
+  await page.getByRole("button", { name: "Pause demo" }).click();
+  await page.getByLabel("Demo position").fill("3400");
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(3.4, 1);
+  expect(clips.length).toBeGreaterThan(0);
+});

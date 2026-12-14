@@ -1,6 +1,6 @@
 # CutFlint
 
-Local-first short-form video editing for desktop Chrome. Import media, generate timed words with Whisper, edit a multi-track sequence and download a composited MP4 or WebM. Free editing includes manual captions and watermarked exports. A $10 USD monthly subscription or [complimentary Premium grant](BILLING.md#complimentary-premium-by-email) unlocks on-device auto captions and watermark-free exports. See [account and billing setup](BILLING.md).
+Local-first short-form video editing for desktop Chrome. Import media, generate timed words with Whisper, edit a multi-track sequence and download a composited MP4 or WebM. A free account includes manual captions and watermarked exports up to 720p, 30 fps and 10 Mbps. A $10 USD monthly subscription or [complimentary Premium grant](BILLING.md#complimentary-premium-by-email) unlocks on-device auto captions and watermark-free exports. See [account and billing setup](BILLING.md).
 
 ## Run locally
 
@@ -21,7 +21,7 @@ Setup copies the ONNX WebAssembly runtime and downloads approximately 44 MB of [
 1. Choose **Try sample project** to explore the narrated mountain clip. For your own footage choose **Start editing — Free**. Import through Media or drop a file. The first visual file sets the original ratio.
 2. Select a clip and open **Captions**. Add words manually or import subtitles for free. With Premium, choose a language and click **Generate Auto Captions**. Whisper processes the source audio. Review the words, click a word to seek, or change its source times in milliseconds. Use the scissors between words to break a phrase. Change Group size under Layout and click Regroup to rebuild phrases.
 3. Choose **Templates** and select one of 15 presets. Adjust color, position, mode and animation on the right. Drag on the preview in Captions or Templates to position captions. Other tools move the selected visual. Text and overlays have drag handles for rotation and scaling.
-4. Drag clip edges to trim. Drag the middle to move. Scroll vertically for additional tracks. Drop library items on V2 or A2 to layer them. To dissolve, overlap two videos and apply Crossfade to the upper incoming clip. Join split works on successive source-contiguous pieces at the same speed, retaining the first piece's visual settings.
+4. Drag clip edges to trim. Drag the middle to move. Scroll vertically for additional tracks. Use Add layer or drop an effect on a clip to create a timed effect layer. To dissolve, overlap two videos and apply Crossfade to the upper incoming clip. Join split works on successive source-contiguous pieces at the same speed, retaining the first piece's visual settings.
 5. Under Audio, review quiet ranges before applying cuts. Click a time to listen or uncheck a cut to keep it. Higher thresholds are more sensitive. Import MP3 or WAV and enable Duck music on the music clip. Add images using Overlays. Use Background for canvas color, custom dimensions and blur behind footage set to Fit.
 6. Choose **Export video** and set the format, frame rate, quality and short edge. At 9:16, 1080 means 1080 × 1920. For a custom size choose the custom short edge from the list. Click Start export, then Download video. The size estimate uses nominal bitrates. Stay on the page during rendering.
 
@@ -51,19 +51,15 @@ For a production bundle browser test in PowerShell, run `$env:PRODUCTION='1'; np
 
 Connect the existing GitHub repository to Pages, production branch `main`, root directory, build command `npm run build`, output `dist`. Use Node 24 as specified in .node-version. The root `functions` directory and `wrangler.jsonc` are required for billing and account deletion. Uploading only the static directory does not install these APIs. Only /api/* invokes Pages Functions. The build splits the packaged Whisper decoder into two static assets to respect the 25 MiB limit.
 
-Add encrypted Production secrets `STRIPE_SECRET_KEY` and `SUPABASE_SECRET_KEY` in the Cloudflare Pages project settings, then redeploy. Keep secrets out of the repository, browser and Preview. The existing public Supabase configuration and Stripe price, product and portal IDs are built in. Production redirects to the requesting site unless APP_URL is set. Do not copy a Vercel return URL. Preview billing and account deletion are disabled.
+Add encrypted Production secrets `STRIPE_SECRET_KEY` and `SUPABASE_SECRET_KEY` in the Cloudflare Pages project settings, then redeploy. Keep secrets out of the repository, browser and Preview. The existing public Supabase configuration and Stripe price, product and portal IDs are built in. Billing on the custom domain returns to https://cutflint.com/. Preview billing and account deletion are disabled.
 
-In Supabase Authentication URL Configuration, allow the new HTTPS origin with a trailing slash and set the Site URL after verifying the new site. Confirm password recovery with a test mailbox and check the Stripe portal return. Update Stripe public business links and any redirect settings referencing the old domain. Before closing the old site, back up each local project there and import it on the new domain. Accounts and subscriptions use the same services, but browser projects and login sessions do not move between origins.
+Use https://cutflint.com/ as the Supabase Site URL. Browser projects and login sessions do not move between origins. Use project backups to transfer work from the original Pages address.
 
 Run `npm run build` then `npm run pages:dev` for local Pages. To run the production browser tests including packaged speech inference in PowerShell, run `$env:PAGES='1'; npm run e2e` with the local server stopped. Clear PAGES afterward.
 
-## Deploy on Vercel
-
-Import the GitHub repository with the repository root as the project directory. Keep the settings in vercel.json. The build runs setup automatically to prepare Whisper and the WebAssembly runtime. Configure the Stripe server variables and Supabase redirect URLs in [BILLING.md](BILLING.md) to enable paid features. The build needs network access to npm and Hugging Face. After deployment, open the sample project and try Generate Auto Captions in Chrome.
-
 ## Other static hosting
 
-Use npm ci, npm run setup and npm run build. Serve the entire dist directory at the origin root over HTTPS with standard JS, WASM and video MIME types and support for byte-range requests. Avoid rewriting missing model requests to index.html. Use long-lived cache headers for hashed assets, revalidate index.html and unversioned model paths. Static hosting alone supports free editing. Paid features require the Vercel billing endpoint. No media upload endpoint is involved.
+Use npm ci, npm run setup and npm run build. Serve the entire dist directory at the origin root over HTTPS with standard JS, WASM and video MIME types and support for byte-range requests. Avoid rewriting missing model requests to index.html. Use long-lived cache headers for hashed assets, revalidate index.html and unversioned model paths. Static hosting alone supports free editing. Paid features require the Pages billing endpoint. No media upload endpoint is involved.
 
 Optional Docker setup builds the same static app. Internet access is required during build. Run `docker build -t cutflint .` then `docker run --rm -p 127.0.0.1:8080:80 cutflint`. Open http://127.0.0.1:8080. Docker is optional and the image has not been exercised on this workstation.
 
