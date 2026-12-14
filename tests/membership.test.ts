@@ -28,7 +28,6 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 function services(grant: null | { premium: boolean; expires_at: string | null }, paid: boolean) {
-  vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-14T23:00:00Z"));
   stripe.pending.mockResolvedValue({ data: [] });
   vi.stubEnv("APP_URL", "https://example.test");
   vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_fixture");
@@ -364,24 +363,16 @@ test("legacy USD members retain Premium and checkout goes to management", async 
   expect(await request("checkout")).toMatchObject({ url: "https://portal.example/" });
   expect(stripe.create).not.toHaveBeenCalled();
 });
-test("Budapest offer switches at midnight and keeps the subscriber's renewal rate", async () => {
+test("Checkout rejects the retired $1 plan and keeps the subscriber's renewal rate", async () => {
   services(null, false);
   vi.stubEnv("VERCEL_ENV", "production");
   vi.stubEnv("STRIPE_SECRET_KEY", "sk_live_fixture");
-  const midnight = Date.parse("2026-12-14T23:00:00Z");
-  vi.mocked(Date.now).mockReturnValue(midnight - 3600000);
   const plan = {
     id: "price_1UmO7vGkx2jIQTNxxLXdRGKb", product: "prod_Vo08wcYTKAAZuG",
     active: true, currency: "usd", unit_amount: 100,
     recurring: { interval: "month", interval_count: 1, usage_type: "licensed" },
   };
   stripe.retrieve.mockResolvedValue(plan);
-  stripe.create.mockResolvedValue({ url: "https://checkout.example/" });
-  expect(await request("checkout")).toMatchObject({ code: 200 });
-  expect(stripe.create.mock.calls[0][0]).toMatchObject({
-    line_items: [{ price: plan.id, quantity: 1 }], expires_at: midnight / 1000,
-  });
-  vi.mocked(Date.now).mockReturnValue(midnight);
   expect(await request("checkout")).toMatchObject({ code: 503 });
   expect(stripe.retrieve).toHaveBeenLastCalledWith("price_1UmNxqGkx2jIQTNxhqBnDlHJ");
   stripe.list.mockResolvedValue({ data: [{

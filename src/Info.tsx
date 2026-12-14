@@ -1,4 +1,4 @@
-import { MonthlyPrice } from "./MonthlyPrice";
+import { monthlyPrice } from "./pricing";
 import { ThemeButton } from "./ThemeButton";
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowUpRight, Mail, LifeBuoy, ShieldCheck, FileText, Receipt } from "lucide-react";
@@ -220,7 +220,7 @@ function Terms() {
       <h2>Free and Premium</h2>
       <p>
         Free exports include a watermark. Premium adds automatic captions and watermark-free exports. A paid
-        subscription for new customers costs US <MonthlyPrice /> per month and renews automatically until canceled. Check the final currency,
+        subscription for new customers costs US {monthlyPrice} per month and renews automatically until canceled. Check the final currency,
         taxes and total in Stripe before subscribing. Complimentary access does not cancel a separate paid
         subscription.
       </p>
@@ -249,7 +249,7 @@ function Refunds() {
   return (
     <>
       <p>
-        New subscriptions cost US <MonthlyPrice /> per month. Existing subscriptions renew at the rate agreed at checkout. Stripe shows the final amount and currency at checkout.
+        New subscriptions cost US {monthlyPrice} per month. Existing subscriptions renew at the rate agreed at checkout. Stripe shows the final amount and currency at checkout.
         Free editing does not require a subscription.
       </p>
       <h2>Stop future renewals</h2>

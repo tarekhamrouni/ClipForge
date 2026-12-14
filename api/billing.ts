@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { defaultUrl, defaultKey } from "../src/publicConfig.js";
 import type { ApiRequest, ApiResponse, Settings } from "../server/platform.js";
 
-import { offerEnds, promotion } from "../src/pricing.js";
+import { monthlyCents } from "../src/pricing.js";
 const promoPrice = "price_1UmO7vGkx2jIQTNxxLXdRGKb";
 const promoProduct = "prod_Vo08wcYTKAAZuG";
 const livePrice = "price_1UmNxqGkx2jIQTNxhqBnDlHJ";
@@ -32,7 +32,7 @@ export function premiumActive(
         item.price.id === price &&
         matchesProduct(item.price, product) &&
         item.price.currency === "usd" &&
-        item.price.unit_amount === (price === promoPrice ? 100 : 1000) &&
+        item.price.unit_amount === (price === promoPrice ? 100 : monthlyCents) &&
         item.price.recurring?.interval === "month" &&
         item.price.recurring.interval_count === 1,
     )
@@ -80,7 +80,7 @@ export async function handleBilling(req: ApiRequest, res: ApiResponse, settings:
     { price: previousPrice, product: previousProduct },
   ];
   const useLive = production && live;
-  const price = useLive ? (promotion() ? promoPrice : livePrice) : configuredPrice;
+  const price = useLive ? livePrice : configuredPrice;
   const product = catalog.find((p) => p.price === price)?.product ?? STRIPE_PRODUCT_ID?.trim();
   const site =
     APP_URL?.trim() ||
@@ -226,7 +226,7 @@ export async function handleBilling(req: ApiRequest, res: ApiResponse, settings:
     if (
       !plan.active ||
       !matchesProduct(plan, product) ||
-      plan.unit_amount !== (price === promoPrice ? 100 : 1000) ||
+      plan.unit_amount !== monthlyCents ||
       plan.currency !== "usd" ||
       plan.recurring?.interval !== "month" ||
       plan.recurring.interval_count !== 1 ||
@@ -255,10 +255,6 @@ export async function handleBilling(req: ApiRequest, res: ApiResponse, settings:
     const session = await stripe.checkout.sessions.create(
       {
         mode: "subscription",
-        // Stripe requires at least 30 minutes to complete an already opened checkout.
-        ...(price === promoPrice
-          ? { expires_at: Math.max(offerEnds / 1000, Math.floor(Date.now() / 1000) + 1860) }
-          : {}),
         ...(automaticTax
           ? {
               automatic_tax: { enabled: true },

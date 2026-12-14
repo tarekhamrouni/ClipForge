@@ -1,4 +1,3 @@
-import { promotion } from "../src/pricing";
 import { test, expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 test("landing and sample", async ({ page }, info) => {
@@ -90,7 +89,7 @@ test("premium gate, remove silence, add title and export WebM", async ({ page },
   await expect(page.locator(".strip")).toHaveCount(1);
   await click("Captions");
   await click("Generate Auto Captions");
-  await expect(page.getByRole("dialog")).toContainText(promotion() ? "$1" : "$10");
+  await expect(page.getByRole("dialog")).toContainText("$10");
   await expect(page.locator(".cue")).toHaveCount(0);
   await click("Continue free");
   await click("Audio");

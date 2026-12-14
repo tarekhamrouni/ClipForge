@@ -1,4 +1,4 @@
-import { MonthlyPrice } from "./MonthlyPrice";
+import { monthlyPrice } from "./pricing";
 import { ThemeButton } from "./ThemeButton";
 import { useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
@@ -195,7 +195,7 @@ function Billing(p: Props) {
                     className="primary"
                     onClick={() => p.open("checkout")}
                   >
-                    Upgrade for <MonthlyPrice />/month
+                    Upgrade for {monthlyPrice}/month
                   </button>
                   <PurchaseTerms />
                 </>
