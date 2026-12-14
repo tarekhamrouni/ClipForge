@@ -43,8 +43,8 @@ In the CutFlint project, add these environment variables to the intended deploym
 | --- | --- |
 | STRIPE_SECRET_KEY | Stripe server secret from the same mode as the price |
 | SUPABASE_SECRET_KEY | Supabase server secret for account deletion only. Set it in Vercel Production, never in the browser or a public variable. Redeploy after saving. |
-| STRIPE_PRICE_ID | Optional in Production. Defaults to price_1UlzHAGkx2jIQTNxWiWsqG7F. Set a test price for Preview. |
-| STRIPE_PRODUCT_ID | Optional product check. The default live price is checked against prod_VnY51VDNv6n7CX. |
+| STRIPE_PRICE_ID | Live production always uses price_1UmNxqGkx2jIQTNxhqBnDlHJ. Set a test price for Preview. |
+| STRIPE_PRODUCT_ID | Live production always checks against prod_Vnzx1TkH0mJI4y. |
 | STRIPE_PORTAL_CONFIGURATION_ID | Optional override. Production uses bpc_1UlydoGkx2jIQTNxu7bfPmWB with live keys. Test environments use the Stripe default unless overridden. |
 | APP_URL | Optional on Vercel Production with system variables enabled. Defaults to the project production domain. Set explicitly for previews or a preferred HTTPS domain. |
 

@@ -4,8 +4,10 @@ import { createClient } from "@supabase/supabase-js";
 import { defaultUrl, defaultKey } from "../src/publicConfig.js";
 import type { ApiRequest, ApiResponse, Settings } from "../server/platform.js";
 
-const livePrice = "price_1UlzHAGkx2jIQTNxWiWsqG7F";
-const liveProduct = "prod_VnY51VDNv6n7CX";
+const livePrice = "price_1UmNxqGkx2jIQTNxhqBnDlHJ";
+const liveProduct = "prod_Vnzx1TkH0mJI4y";
+const previousPrice = "price_1UlzHAGkx2jIQTNxWiWsqG7F";
+const previousProduct = "prod_VnY51VDNv6n7CX";
 const livePortal = "bpc_1UlydoGkx2jIQTNxu7bfPmWB";
 
 function matchesProduct(plan: Stripe.Price, expected?: string) {
@@ -68,12 +70,9 @@ export async function handleBilling(req: ApiRequest, res: ApiResponse, settings:
   const production =
     (settings.APP_ENV ?? VERCEL_ENV) === "production" || (!settings.APP_ENV && !VERCEL_ENV && live);
   const configuredPrice = STRIPE_PRICE_ID?.trim();
-  // Older deployments pinned the product's 100 SEK default price.
-  const price =
-    production && (!configuredPrice || configuredPrice === "price_1UlwzAGkx2jIQTNxAPiq2LMx")
-      ? livePrice
-      : configuredPrice;
-  const product = STRIPE_PRODUCT_ID?.trim() || (price === livePrice ? liveProduct : undefined);
+  // Production live checkout always uses CutFlint, including on hosts with stale bindings.
+  const price = production && live ? livePrice : configuredPrice;
+  const product = price === livePrice ? liveProduct : STRIPE_PRODUCT_ID?.trim();
   const site =
     APP_URL?.trim() ||
     (production ? "https://" + (VERCEL_PROJECT_PRODUCTION_URL || "clip-forge-self.vercel.app") : undefined);
@@ -143,16 +142,21 @@ export async function handleBilling(req: ApiRequest, res: ApiResponse, settings:
         { idempotencyKey: "clipforge-customer-" + uid },
       );
     const customerId = customer.id;
+    const accepts = (id: string) => id === price || (price === livePrice && id === previousPrice);
     const subs = (
-      await stripe.subscriptions.list({ customer: customerId, price, status: "all", limit: 100 })
-    ).data.filter((s) => s.metadata.clipforge_uid === uid);
-    const premium = subs.some((s) => premiumActive(s, uid, price, product));
+      await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 100 })
+    ).data.filter((s) => s.metadata.clipforge_uid === uid && s.items.data.some((i) => accepts(i.price.id)));
+    const paid = subs.find((s) =>
+      premiumActive(s, uid, price, product) ||
+      (price === livePrice && premiumActive(s, uid, previousPrice, previousProduct)),
+    );
+    const premium = !!paid;
     const current =
-      subs.find((s) => premiumActive(s, uid, price, product)) ??
+      paid ??
       subs.find((s) => !["canceled", "incomplete_expired"].includes(s.status));
     const manage = !!current;
     if (action === "status") return membership(premium, manage);
-    const periodEnd = current?.items.data.find((item) => item.price.id === price)?.current_period_end;
+    const periodEnd = current?.items.data.find((item) => accepts(item.price.id))?.current_period_end;
     const ending = !!(current?.cancel_at_period_end || current?.cancel_at);
     const canCancel = !!current && !ending && ["active", "trialing", "past_due"].includes(current.status);
     if (action === "details") {
@@ -222,12 +226,13 @@ export async function handleBilling(req: ApiRequest, res: ApiResponse, settings:
       return reply(503, { error: "The $10 monthly plan is unavailable. Please try later." });
     const pending = await stripe.checkout.sessions.list({ customer: customerId, status: "open", limit: 20 });
     const matching = pending.data.filter(
-      (s) => s.metadata?.clipforge_uid === uid && s.metadata.price === price,
+      (s) => s.metadata?.clipforge_uid === uid && accepts(s.metadata.price),
     );
     const success_url = origin + "/?billing=success";
     const cancel_url = origin + "/?billing=cancel";
     const automaticTax = settings.STRIPE_AUTOMATIC_TAX === "true";
     const reusable = (session: Stripe.Checkout.Session) =>
+      session.metadata?.price === price &&
       session.success_url === success_url &&
       session.cancel_url === cancel_url &&
       !!session.automatic_tax?.enabled === automaticTax;

@@ -122,7 +122,7 @@ test("Cloudflare returns to its own hostname and ignores live credentials on pre
 test("Cloudflare checkout uses the USD monthly plan and returns to Pages on success and cancellation", async () => {
   services(null, false);
   const origin = "https://clipforge-2s0.pages.dev";
-  const metadata = { clipforge_uid: "owner", price: "price_1UlzHAGkx2jIQTNxWiWsqG7F" };
+  const metadata = { clipforge_uid: "owner", price: "price_1UmNxqGkx2jIQTNxhqBnDlHJ" };
   const old = {
     id: "old",
     url: "https://checkout.example/old",
@@ -137,7 +137,7 @@ test("Cloudflare checkout uses the USD monthly plan and returns to Pages on succ
   });
   stripe.retrieve.mockResolvedValue({
     active: true,
-    product: "prod_VnY51VDNv6n7CX",
+    product: "prod_Vnzx1TkH0mJI4y",
     currency: "usd",
     unit_amount: 1000,
     recurring: { interval: "month", interval_count: 1, usage_type: "licensed" },
@@ -169,7 +169,7 @@ test("Cloudflare checkout uses the USD monthly plan and returns to Pages on succ
   expect(stripe.create.mock.calls[1][1].idempotencyKey).not.toBe(stripe.create.mock.calls[0][1].idempotencyKey);
   expect(stripe.create.mock.calls[0][0]).toMatchObject({
     mode: "subscription",
-    line_items: [{ price: "price_1UlzHAGkx2jIQTNxWiWsqG7F", quantity: 1 }],
+    line_items: [{ price: "price_1UmNxqGkx2jIQTNxhqBnDlHJ", quantity: 1 }],
     subscription_data: { metadata: { clipforge_uid: "owner" } },
     success_url: origin + "/?billing=success",
     cancel_url: origin + "/?billing=cancel",
@@ -189,22 +189,24 @@ test("production checkout uses the configured CutFlint product and Vercel domain
   };
   stripe.retrieve.mockResolvedValueOnce({ ...plan, product: "wrong" });
   expect(await request("checkout")).toMatchObject({ code: 503 });
-  expect(stripe.retrieve).toHaveBeenCalledWith("price_1UlzHAGkx2jIQTNxWiWsqG7F");
+  expect(stripe.retrieve).toHaveBeenCalledWith("price_1UmNxqGkx2jIQTNxhqBnDlHJ");
   vi.stubEnv("STRIPE_PRICE_ID", "price_1UlwzAGkx2jIQTNxAPiq2LMx");
   stripe.retrieve.mockResolvedValueOnce({
     ...plan,
-    product: "prod_VnY51VDNv6n7CX",
+    product: "prod_Vnzx1TkH0mJI4y",
     currency: "sek",
     unit_amount: 10000,
   });
   expect(await request("checkout")).toMatchObject({ code: 503 });
   expect(stripe.create).not.toHaveBeenCalled();
-  stripe.retrieve.mockResolvedValueOnce({ ...plan, product: "prod_VnY51VDNv6n7CX" });
+  vi.stubEnv("STRIPE_PRICE_ID", "price_1UlzHAGkx2jIQTNxWiWsqG7F");
+  vi.stubEnv("STRIPE_PRODUCT_ID", "prod_VnY51VDNv6n7CX");
+  stripe.retrieve.mockResolvedValueOnce({ ...plan, product: "prod_Vnzx1TkH0mJI4y" });
   stripe.create.mockResolvedValue({ url: "https://checkout.example/" });
   expect(await request("checkout")).toMatchObject({ code: 200, url: "https://checkout.example/" });
-  expect(stripe.retrieve).toHaveBeenLastCalledWith("price_1UlzHAGkx2jIQTNxWiWsqG7F");
+  expect(stripe.retrieve).toHaveBeenLastCalledWith("price_1UmNxqGkx2jIQTNxhqBnDlHJ");
   expect(stripe.create.mock.calls[0][0]).toMatchObject({
-    line_items: [{ price: "price_1UlzHAGkx2jIQTNxWiWsqG7F", quantity: 1 }],
+    line_items: [{ price: "price_1UmNxqGkx2jIQTNxhqBnDlHJ", quantity: 1 }],
     success_url: "https://clipforge.example/?billing=success",
   });
 });
@@ -329,7 +331,7 @@ test("a scheduled cancellation or unrelated subscription cannot start a cancella
     metadata: { clipforge_uid: "owner" },
     cancel_at_period_end: true,
     cancel_at: 1900000000,
-    items: { data: [] },
+    items: { data: [{ price: { id: "monthly" } }] },
   };
   stripe.list.mockResolvedValue({ data: [sub] });
   stripe.invoices.mockResolvedValue({ data: [] });
@@ -342,5 +344,21 @@ test("a scheduled cancellation or unrelated subscription cannot start a cancella
   });
   expect(await request("cancel")).toMatchObject({ code: 409 });
   expect(stripe.portal).not.toHaveBeenCalled();
+  expect(stripe.create).not.toHaveBeenCalled();
+});
+test("legacy USD members retain Premium and checkout goes to management", async () => {
+  services(null, false);
+  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("STRIPE_SECRET_KEY", "sk_live_fixture");
+  stripe.list.mockResolvedValue({ data: [{
+    status: "active", metadata: { clipforge_uid: "owner" },
+    items: { data: [{ price: {
+      id: "price_1UlzHAGkx2jIQTNxWiWsqG7F", product: "prod_VnY51VDNv6n7CX",
+      currency: "usd", unit_amount: 1000, recurring: { interval: "month", interval_count: 1 },
+    }}] },
+  }] });
+  expect(await request()).toMatchObject({ premium: true });
+  stripe.portal.mockResolvedValue({ url: "https://portal.example/" });
+  expect(await request("checkout")).toMatchObject({ url: "https://portal.example/" });
   expect(stripe.create).not.toHaveBeenCalled();
 });
